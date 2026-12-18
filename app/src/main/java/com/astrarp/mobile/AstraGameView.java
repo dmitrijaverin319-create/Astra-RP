@@ -10,6 +10,8 @@ public class AstraGameView extends GLSurfaceView {
     public AstraGameView(Context context) {
         super(context);
         setEGLContextClientVersion(2);
+        setEGLConfigChooser(5, 6, 5, 0, 16, 0);
+        setPreserveEGLContextOnPause(true);
         renderer=new AstraRenderer(context);
         setRenderer(renderer);
         setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
