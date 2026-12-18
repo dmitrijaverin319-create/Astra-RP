@@ -300,7 +300,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     public void resetRoute(){carX=0f;carZ=0f;carYaw=0f;speed=0f;wheelAngle=0f;frontWheelAngle=0f;checkpointZ=75f;steering=throttle=brake=reverse=0f;steeringApplied=0f;saveGame();}
     public void saveGame(){save.edit().putFloat("fuel",fuel).putFloat("condition",condition).putInt("tuneLevel",tuneLevel).putInt("money",money).putInt("missions",completedMissions).putFloat("carX",carX).putFloat("carZ",carZ).putFloat("carYaw",carYaw).putFloat("checkpointZ",checkpointZ).putInt("selectedCar",selectedCar).apply();}
     public void dragCamera(float dx,float dy){cameraYaw-=dx*0.32f;cameraPitch=Math.max(-28f,Math.min(14f,cameraPitch-dy*0.22f));}
-    public void setDriveInput(float x,float y){setDriveControls(x,Math.max(0,y),Math.max(0,-y),0f);}
+    public void setDriveInput(float x,float y){setDriveControls(x,Math.max(0,y),Math.max(0,-y),0f,0f);}
     public void setDriveControls(float steer,float gas,float brakeInput,float reverseInput,float nitroInput){steering=steer;throttle=gas;brake=brakeInput;reverse=reverseInput;nitro=nitroInput;}
     public float getSpeed(){return speed;}
 
