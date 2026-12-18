@@ -96,8 +96,8 @@ public class MainActivity extends Activity {
                 p.setTextAlign(Paint.Align.CENTER); p.setTextSize(unit*0.085f);
                 c.drawText("ПАУЗА",w*0.5f,h*0.39f,p);
                 p.setTextSize(unit*0.033f); p.setColor(Color.argb(245,225,235,245));
-                c.drawRoundRect(w*0.31f,h*0.52f,w*0.69f,h*0.65f,18,18,p);
-                p.setColor(Color.rgb(15,35,50)); c.drawText("ПРОДОЛЖИТЬ",w*0.5f,h*0.605f,p);
+                c.drawRoundRect(w*0.31f,h*0.48f,w*0.69f,h*0.60f,18,18,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawText("ПРОДОЛЖИТЬ",w*0.5f,h*0.555f,p);
                 p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.31f,h*0.69f,w*0.69f,h*0.82f,18,18,p);
                 p.setColor(Color.rgb(15,35,50)); c.drawRoundRect(w*0.31f,h*0.64f,w*0.69f,h*0.75f,18,18,p);
                 p.setColor(Color.rgb(15,35,50)); c.drawText("◀   "+gameView.getCarName()+"   ▶",w*0.5f,h*0.705f,p);
@@ -394,7 +394,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         drawBox(0f,-0.98f,checkpointZ,2.35f,0.035f,0.10f,0.12f,0.95f,0.82f);
 
         // Moving traffic: four lightweight AI cars on two lanes.
-        for(int i=0;i<trafficZ.length;i++){if(Math.abs(trafficZ[i]-carZ)<105f)trafficCar(trafficX[i],trafficZ[i],trafficColors[i]);}
+        for(int i=0;i<trafficZ.length;i++){if(Math.abs(trafficZ[i]-carZ)<105f)trafficCar(trafficX[i],trafficZ[i],trafficColors[i],trafficSpeed[i]<0f);}
         // Parked low-poly cars along the side streets.
         int parkingBlock=(int)Math.floor(carZ/60f);
         for(int i=-2;i<=2;i++) parkedCar(-11.5f,(parkingBlock+i)*60f+22f,0.85f,0.18f,0.20f,0.22f);
@@ -433,15 +433,19 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         GLES20.glDisableVertexAttribArray(posHandle);
     }
 
-    private void trafficCar(float x,float z,float[] color){
-        drawBox(x,-0.48f,z,0.82f,0.38f,1.55f,color[0],color[1],color[2]);
-        drawBox(x,0.02f,z-0.12f,0.61f,0.34f,0.78f,0.08f,0.17f,0.22f);
-        drawBox(x-0.58f,-0.57f,z-0.92f,0.16f,0.22f,0.28f,0.018f,0.02f,0.025f);
-        drawBox(x+0.58f,-0.57f,z-0.92f,0.16f,0.22f,0.28f,0.018f,0.02f,0.025f);
-        drawBox(x-0.58f,-0.57f,z+0.92f,0.16f,0.22f,0.28f,0.018f,0.02f,0.025f);
-        drawBox(x+0.58f,-0.57f,z+0.92f,0.16f,0.22f,0.28f,0.018f,0.02f,0.025f);
-        drawBox(x-0.48f,-0.35f,z+1.57f,0.16f,0.10f,0.05f,0.95f,0.88f,0.68f);
-        drawBox(x+0.48f,-0.35f,z+1.57f,0.16f,0.10f,0.05f,0.95f,0.88f,0.68f);
+    private void trafficCar(float x,float z,float[] color,boolean opposite){
+        float yaw=opposite?180f:0f;
+        trafficBox(x,-0.48f,z,yaw,0.82f,0.38f,1.55f,color[0],color[1],color[2]);
+        trafficBox(x,0.02f,z-0.12f,yaw,0.61f,0.34f,0.78f,0.08f,0.17f,0.22f);
+        for(int side=-1;side<=1;side+=2)for(int axle=-1;axle<=1;axle+=2)
+            trafficBox(x+side*0.58f,-0.57f,z+axle*0.92f,yaw,0.16f,0.22f,0.28f,0.018f,0.02f,0.025f);
+        float lampZ=opposite?-1.57f:1.57f;
+        trafficBox(x-0.48f,-0.35f,z+lampZ,yaw,0.16f,0.10f,0.05f,0.95f,0.88f,0.68f);
+        trafficBox(x+0.48f,-0.35f,z+lampZ,yaw,0.16f,0.10f,0.05f,0.95f,0.88f,0.68f);
+    }
+    private void trafficBox(float x,float y,float z,float yaw,float sx,float sy,float sz,float r,float g,float b){
+        Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,0,z);Matrix.rotateM(model,0,yaw,0,1,0);Matrix.translateM(model,0,0,y,0);Matrix.scaleM(model,0,sx,sy,sz);
+        drawModel();GLES20.glUniform4f(colorHandle,r,g,b,1f);GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
     }
     private void city(float x,float z,float sx,float sz,float height,float r,float g,float b){
         drawBox(x,height,z,sx,height,sz,r,g,b);
