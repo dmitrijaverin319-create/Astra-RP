@@ -98,8 +98,7 @@ public class MainActivity extends Activity {
                 p.setTextSize(unit*0.033f); p.setColor(Color.argb(245,225,235,245));
                 c.drawRoundRect(w*0.31f,h*0.48f,w*0.69f,h*0.60f,18,18,p);
                 p.setColor(Color.rgb(15,35,50)); c.drawText("ПРОДОЛЖИТЬ",w*0.5f,h*0.555f,p);
-                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.31f,h*0.69f,w*0.69f,h*0.82f,18,18,p);
-                p.setColor(Color.rgb(15,35,50)); c.drawRoundRect(w*0.31f,h*0.64f,w*0.69f,h*0.75f,18,18,p);
+                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.31f,h*0.64f,w*0.69f,h*0.75f,18,18,p);
                 p.setColor(Color.rgb(15,35,50)); c.drawText("◀   "+gameView.getCarName()+"   ▶",w*0.5f,h*0.705f,p);
                 p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.31f,h*0.78f,w*0.69f,h*0.89f,18,18,p);
                 p.setColor(Color.rgb(15,35,50)); c.drawText("СБРОСИТЬ МАРШРУТ",w*0.5f,h*0.85f,p);
