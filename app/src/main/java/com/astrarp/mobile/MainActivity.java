@@ -17,6 +17,8 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
@@ -26,12 +28,15 @@ import android.widget.FrameLayout;
 public class MainActivity extends Activity {
     private AstraGameView gameView;
     private HudView hud;
+    private ToneGenerator uiTone;
+    private int lastSoundMission=1;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         hideSystemUi();
+        uiTone = new ToneGenerator(AudioManager.STREAM_MUSIC, 45);
 
         FrameLayout root = new FrameLayout(this);
         gameView = new AstraGameView(this);
@@ -57,6 +62,8 @@ public class MainActivity extends Activity {
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
             postInvalidateDelayed(50);
+            int currentMission=gameView.getMissionNumber();
+            if(currentMission>lastSoundMission && uiTone!=null){uiTone.startTone(ToneGenerator.TONE_PROP_ACK,180);lastSoundMission=currentMission;}
             float w=getWidth(), h=getHeight(), unit=Math.min(w,h);
             drawButton(c,w*0.10f,h*0.82f,unit*0.075f,"◀", steer<0);
             drawButton(c,w*0.25f,h*0.82f,unit*0.075f,"▶", steer>0);
@@ -161,6 +168,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause(){super.onPause();if(gameView!=null){gameView.saveGame();gameView.onPause();}}
+    @Override protected void onDestroy(){if(uiTone!=null){uiTone.release();uiTone=null;}super.onDestroy();}
     @Override protected void onResume(){super.onResume();if(gameView!=null)gameView.onResume();hideSystemUi();}
 }
 
@@ -183,6 +191,8 @@ class AstraGameView extends GLSurfaceView {
     public int getMoney() { return renderer.getMoney(); }
     public int getMissionNumber() { return renderer.getMissionNumber(); }
     public int getMissionDistance() { return renderer.getMissionDistance(); }
+    public String getCarName() { return renderer.getCarName(); }
+    public void cycleCar(int direction) { renderer.cycleCar(direction); }
     public boolean isPaused() { return renderer.isPaused(); }
     public void setPaused(boolean value) { renderer.setPaused(value); }
     public void resetRoute() { renderer.resetRoute(); }
@@ -223,6 +233,12 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     private int program,posHandle,mvpHandle,colorHandle;
     private volatile float cameraYaw=18f,cameraPitch=-12f,steering=0f,throttle=0f,brake=0f,reverse=0f,speed=0f,carYaw=0f;
     private float steeringApplied=0f;
+    private volatile int selectedCar=0;
+    private final float[] trafficZ=new float[4];
+    private final float[] trafficX={2.55f,-2.55f,2.55f,-2.55f};
+    private final float[] trafficSpeed={8.5f,-7.0f,11.0f,-9.0f};
+    private final float[] trafficCooldown=new float[4];
+    private final float[][] trafficColors={{0.72f,0.12f,0.08f},{0.12f,0.34f,0.72f},{0.78f,0.68f,0.12f},{0.18f,0.52f,0.30f}};
     private volatile boolean paused=false;
     private volatile int money=0,completedMissions=0;
     private volatile float checkpointZ=75f;
@@ -243,14 +259,19 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         money=save.getInt("money",0); completedMissions=save.getInt("missions",0);
         carX=save.getFloat("carX",0f); carZ=save.getFloat("carZ",0f); carYaw=save.getFloat("carYaw",0f);
         checkpointZ=save.getFloat("checkpointZ",carZ+75f);
+        selectedCar=save.getInt("selectedCar",0);
+        float[] offsets={35f,-25f,78f,-68f};
+        for(int i=0;i<trafficZ.length;i++)trafficZ[i]=carZ+offsets[i];
     }
     public int getMoney(){return money;}
     public int getMissionNumber(){return completedMissions+1;}
     public int getMissionDistance(){return Math.max(0,Math.round(checkpointZ-carZ));}
+    public String getCarName(){return selectedCar==1?"ASTRA SPORT":(selectedCar==2?"ASTRA CITY":"ASTRA SUV");}
+    public void cycleCar(int direction){if(!paused)return;selectedCar=(selectedCar+direction+3)%3;save.edit().putInt("selectedCar",selectedCar).apply();}
     public boolean isPaused(){return paused;}
     public void setPaused(boolean value){paused=value; if(value){steering=throttle=brake=reverse=0f;steeringApplied=0f;saveGame();}}
     public void resetRoute(){carX=0f;carZ=0f;carYaw=0f;speed=0f;wheelAngle=0f;frontWheelAngle=0f;checkpointZ=75f;steering=throttle=brake=reverse=0f;steeringApplied=0f;saveGame();}
-    public void saveGame(){save.edit().putInt("money",money).putInt("missions",completedMissions).putFloat("carX",carX).putFloat("carZ",carZ).putFloat("carYaw",carYaw).putFloat("checkpointZ",checkpointZ).apply();}
+    public void saveGame(){save.edit().putInt("money",money).putInt("missions",completedMissions).putFloat("carX",carX).putFloat("carZ",carZ).putFloat("carYaw",carYaw).putFloat("checkpointZ",checkpointZ).putInt("selectedCar",selectedCar).apply();}
     public void dragCamera(float dx,float dy){cameraYaw-=dx*0.32f;cameraPitch=Math.max(-28f,Math.min(14f,cameraPitch-dy*0.22f));}
     public void setDriveInput(float x,float y){setDriveControls(x,Math.max(0,y),Math.max(0,-y),0f);}
     public void setDriveControls(float steer,float gas,float brakeInput,float reverseInput){steering=steer;throttle=gas;brake=brakeInput;reverse=reverseInput;}
@@ -289,6 +310,13 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             } else if(speed>0f) speed=Math.max(0f,speed-2.2f*dt);
             else speed=Math.min(0f,speed+2.2f*dt);
             float speedMs=((oldSpeed+speed)*0.5f)/3.6f;
+            for(int i=0;i<trafficZ.length;i++){
+                trafficZ[i]+=trafficSpeed[i]*dt;
+                trafficCooldown[i]=Math.max(0f,trafficCooldown[i]-dt);
+                if(trafficZ[i]<carZ-110f)trafficZ[i]=carZ+95f+i*7f;
+                if(trafficZ[i]>carZ+110f)trafficZ[i]=carZ-95f-i*7f;
+                if(trafficCooldown[i]<=0f && Math.abs(trafficZ[i]-carZ)<3.8f && Math.abs(trafficX[i]-carX)<2.15f){speed*=0.35f;trafficCooldown[i]=1.25f;}
+            }
             steeringApplied+=(steering-steeringApplied)*Math.min(1f,dt*9f);
             float steerAngle=(float)Math.toRadians(25f)*steeringApplied*(1f-0.88f*Math.min(Math.abs(speed)/135f,1f));
             // Corrected screen-to-world direction: RIGHT input must turn the SUV to screen-right.
@@ -361,6 +389,8 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         drawBox(0f,3.0f,checkpointZ,2.48f,0.13f,0.13f,0.08f,0.88f,0.78f);
         drawBox(0f,-0.98f,checkpointZ,2.35f,0.035f,0.10f,0.12f,0.95f,0.82f);
 
+        // Moving traffic: four lightweight AI cars on two lanes.
+        for(int i=0;i<trafficZ.length;i++){if(Math.abs(trafficZ[i]-carZ)<105f)trafficCar(trafficX[i],trafficZ[i],trafficColors[i]);}
         // Parked low-poly cars along the side streets.
         int parkingBlock=(int)Math.floor(carZ/60f);
         for(int i=-2;i<=2;i++) parkedCar(-11.5f,(parkingBlock+i)*60f+22f,0.85f,0.18f,0.20f,0.22f);
@@ -394,6 +424,16 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         GLES20.glDisableVertexAttribArray(posHandle);
     }
 
+    private void trafficCar(float x,float z,float[] color){
+        drawBox(x,-0.48f,z,0.82f,0.38f,1.55f,color[0],color[1],color[2]);
+        drawBox(x,0.02f,z-0.12f,0.61f,0.34f,0.78f,0.08f,0.17f,0.22f);
+        drawBox(x-0.58f,-0.57f,z-0.92f,0.16f,0.22f,0.28f,0.018f,0.02f,0.025f);
+        drawBox(x+0.58f,-0.57f,z-0.92f,0.16f,0.22f,0.28f,0.018f,0.02f,0.025f);
+        drawBox(x-0.58f,-0.57f,z+0.92f,0.16f,0.22f,0.28f,0.018f,0.02f,0.025f);
+        drawBox(x+0.58f,-0.57f,z+0.92f,0.16f,0.22f,0.28f,0.018f,0.02f,0.025f);
+        drawBox(x-0.48f,-0.35f,z+1.57f,0.16f,0.10f,0.05f,0.95f,0.88f,0.68f);
+        drawBox(x+0.48f,-0.35f,z+1.57f,0.16f,0.10f,0.05f,0.95f,0.88f,0.68f);
+    }
     private void city(float x,float z,float sx,float sz,float height,float r,float g,float b){
         drawBox(x,height,z,sx,height,sz,r,g,b);
         drawBox(x,height*2.02f,z,sx*1.04f,0.10f,sz*1.04f,r*0.78f,g*0.78f,b*0.78f);
