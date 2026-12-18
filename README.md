@@ -1,28 +1,27 @@
-# ASTRA RP Mobile 0.6
+# ASTRA RP Mobile 0.7
 
-Android offline prototype using native Android + OpenGL ES 2.0.
+Офлайн-игра для Android на Java + OpenGL ES 2.0. Проект собирает APK через GitHub Actions.
 
-## Build APK in GitHub
+## Что уже работает
 
-1. Open the **Actions** tab.
-2. Select **Build ASTRA RP APK**.
-3. Press **Run workflow** (the workflow also runs on pushes to `main`).
-4. Open the completed run and download **ASTRA-RP-0.6-debug-apk** under Artifacts.
+- Полноэкранный режим, альбомная ориентация.
+- 3D-город в low-poly стиле: дорога, здания, тротуары, фонари, пальмы и припаркованный транспорт.
+- Управляемый внедорожник: газ, тормоз, поворот и управление камерой свайпом.
+- Спидометр в км/ч.
+- Маршрутные задания: доезжай до бирюзовой контрольной арки, получай 250 игровых рублей и переходи к следующей точке.
+- Сохранение денег, номера выполненных заданий и положения машины на устройстве.
+- Пауза и сброс маршрута.
+- Нет обязательного интернета, регистрации или сетевых разрешений.
 
-The APK is a debug build for testing. It is not a finished multiplayer role-play game yet.
+## Сборка
 
-## Current prototype
+1. Открой вкладку **Actions**.
+2. Выбери **Build ASTRA RP APK**.
+3. Запусти workflow или открой последний успешный запуск.
+4. В разделе **Artifacts** скачай **ASTRA-RP-0.7-debug-apk**.
 
-- Android landscape mode, immersive full-screen.
-- Offline launch; no account, ads, analytics, or network permissions.
-- Interactive OpenGL ES 2.0 3D scene; drag to rotate the scene.
-- Min SDK 23 (Android 6.0+).
+Сборка автоматически проверяет целостность APK, идентификатор приложения и размер не более 100 МБ.
 
-## Next development stages
+## Важно
 
-1. Add a controllable character and a third-person camera.
-2. Add a small 3D city block, roads, and a drivable vehicle.
-3. Add HUD, settings, and local save data.
-4. Profile performance on real Android devices.
-
-A complete open-world RP game requires substantial 3D assets, optimization, testing, and (if multiplayer is desired) a separate secure server.
+Это уже запускаемый офлайн-прототип с циклом езды и заданий, но пока не полноценный большой RP-мир: нет пешеходов, интерьеров, гаража с выбором машин, сложной физики, озвучки и сетевой игры. Следующие этапы — улучшение моделей и окружения, звук, дополнительные автомобили и районы, затем тестирование на реальном телефоне.
