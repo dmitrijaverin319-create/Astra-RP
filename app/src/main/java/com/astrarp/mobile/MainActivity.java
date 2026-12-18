@@ -41,10 +41,11 @@ public class MainActivity extends Activity {
         private final Paint p = new Paint(3);
         private int steerPointer=-1, gasPointer=-1, brakePointer=-1;
         private float steer=0f, gas=0f, brake=0f;
-        HudView() { super(MainActivity.this); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+        HudView() { super(MainActivity.this); }
 
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
+            postInvalidateDelayed(50);
             float w=getWidth(), h=getHeight(), unit=Math.min(w,h);
             drawButton(c,w*0.10f,h*0.82f,unit*0.075f,"◀", steer<0);
             drawButton(c,w*0.25f,h*0.82f,unit*0.075f,"▶", steer>0);
