@@ -313,17 +313,20 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         drawBox(0,-1.14f,carZ,8.0f,0.07f,240,0.19f,0.20f,0.21f);
         drawBox(-8.55f,-1.08f,carZ,0.48f,0.10f,240,0.58f,0.55f,0.48f);
         drawBox(8.55f,-1.08f,carZ,0.48f,0.10f,240,0.58f,0.55f,0.48f);
-        for(int z=-110;z<=110;z+=9)drawBox(0,-1.055f,carZ+z,0.09f,0.012f,3.0f,0.91f,0.83f,0.61f);
+        int firstMark=(int)Math.floor((carZ-120f)/9f);
+        for(int k=firstMark;k<firstMark+28;k++) drawBox(0,-1.055f,k*9f,0.09f,0.012f,3.0f,0.91f,0.83f,0.61f);
 
         // A denser low-poly neighbourhood.
-        for(int i=0;i<9;i++){
-            float z=carZ-72+i*18;
-            city(-14.5f,z,4.2f,4.0f,5.0f+(i%3)*1.5f,0.68f-(i%2)*0.08f,0.48f,0.34f);
-            city(14.5f,z+7,4.2f,4.0f,4.5f+(i%2)*1.8f,0.72f,0.61f-(i%3)*0.06f,0.43f);
+        int cityBlock=(int)Math.floor(carZ/18f);
+        for(int i=-5;i<=5;i++){
+            float z=(cityBlock+i)*18f;
+            city(-14.5f,z,4.2f,4.0f,5.0f+(Math.abs(i)%3)*1.5f,0.68f-(Math.abs(i)%2)*0.08f,0.48f,0.34f);
+            city(14.5f,z+7,4.2f,4.0f,4.5f+(Math.abs(i)%2)*1.8f,0.72f,0.61f-(Math.abs(i)%3)*0.06f,0.43f);
         }
         // Street lamps.
-        for(int z=-64;z<=96;z+=32){
-            float pz=carZ+z;
+        int lampStart=(int)Math.floor((carZ-64f)/32f)*32;
+        for(int z=lampStart;z<=carZ+96;z+=32){
+            float pz=z;
             drawBox(-9.2f,0.5f,pz,0.09f,1.55f,0.09f,0.18f,0.19f,0.20f);
             drawBox(-8.85f,2.0f,pz,0.48f,0.07f,0.08f,0.18f,0.19f,0.20f);
             drawBox(-8.5f,1.88f,pz,0.22f,0.10f,0.22f,1.0f,0.83f,0.48f);
@@ -332,8 +335,9 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             drawBox(8.5f,1.88f,pz+5,0.22f,0.10f,0.22f,1.0f,0.83f,0.48f);
         }
         // Palm trees with several fronds.
-        for(int z=-64;z<=96;z+=32){
-            palm(-10.2f,carZ+z);palm(10.2f,carZ+z+8);
+        int palmStart=(int)Math.floor((carZ-64f)/32f)*32;
+        for(int z=palmStart;z<=carZ+96;z+=32){
+            palm(-10.2f,z);palm(10.2f,z+8);
         }
         // Mission checkpoint gate, always placed ahead on the road.
         drawBox(-2.35f,1.45f,checkpointZ,0.13f,1.55f,0.13f,0.08f,0.88f,0.78f);
@@ -342,7 +346,8 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         drawBox(0f,-0.98f,checkpointZ,2.35f,0.035f,0.10f,0.12f,0.95f,0.82f);
 
         // Parked low-poly cars along the side streets.
-        parkedCar(-11.5f,carZ-16f,0.85f,0.18f,0.20f,0.22f);
+        int parkingBlock=(int)Math.floor(carZ/60f);
+        for(int i=-2;i<=2;i++) parkedCar(-11.5f,(parkingBlock+i)*60f+22f,0.85f,0.18f,0.20f,0.22f);
 
         // Player SUV: world-space chassis with animated steering and wheels.
         carBox(0,-0.36f,0,2.0f,0.66f,3.0f,0.035f,0.045f,0.055f);
