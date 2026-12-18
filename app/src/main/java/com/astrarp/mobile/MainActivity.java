@@ -2,6 +2,7 @@ package com.astrarp.mobile;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
@@ -72,6 +73,26 @@ public class MainActivity extends Activity {
             c.drawText("KM/H",left+boxW*0.76f,top+boxH*0.68f,p);
             p.setColor(Color.argb(220,255,255,255)); p.setTextSize(unit*0.020f);
             c.drawText("ASTRA RP  •  BRABUS",left+unit*0.018f,top+boxH*0.34f,p);
+
+            p.setTextAlign(Paint.Align.LEFT); p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+            p.setTextSize(unit*0.034f); p.setColor(Color.WHITE);
+            c.drawText("₽ "+gameView.getMoney(),unit*0.035f,unit*0.075f,p);
+            p.setTextSize(unit*0.023f); p.setColor(Color.argb(235,245,248,250));
+            c.drawText("ЗАДАНИЕ "+gameView.getMissionNumber()+": ДОЕЗЖАЙ ДО МЕТКИ",unit*0.035f,unit*0.112f,p);
+            c.drawText("До точки: "+gameView.getMissionDistance()+" м",unit*0.035f,unit*0.145f,p);
+            drawButton(c,unit*0.10f,unit*0.22f,unit*0.055f,"Ⅱ",false);
+
+            if(gameView.isPaused()) {
+                p.setColor(Color.argb(185,4,8,14)); c.drawRect(0,0,w,h,p);
+                p.setColor(Color.WHITE); p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+                p.setTextAlign(Paint.Align.CENTER); p.setTextSize(unit*0.085f);
+                c.drawText("ПАУЗА",w*0.5f,h*0.39f,p);
+                p.setTextSize(unit*0.033f); p.setColor(Color.argb(245,225,235,245));
+                c.drawRoundRect(w*0.31f,h*0.52f,w*0.69f,h*0.65f,18,18,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawText("ПРОДОЛЖИТЬ",w*0.5f,h*0.605f,p);
+                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.31f,h*0.69f,w*0.69f,h*0.82f,18,18,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawText("СБРОСИТЬ МАРШРУТ",w*0.5f,h*0.775f,p);
+            }
         }
 
         private void drawButton(Canvas c,float x,float y,float r,String label,boolean active) {
@@ -100,6 +121,13 @@ public class MainActivity extends Activity {
         @Override public boolean onTouchEvent(MotionEvent e) {
             int a=e.getActionMasked(), idx=e.getActionIndex(), id=e.getPointerId(idx);
             if(a==MotionEvent.ACTION_DOWN || a==MotionEvent.ACTION_POINTER_DOWN) {
+                float tx=e.getX(idx), ty=e.getY(idx), w=getWidth(), h=getHeight();
+                if(gameView.isPaused()) {
+                    if(ty>h*0.50f && ty<h*0.67f && Math.abs(tx-w*0.5f)<w*0.22f) gameView.setPaused(false);
+                    else if(ty>h*0.68f && ty<h*0.84f && Math.abs(tx-w*0.5f)<w*0.22f) { gameView.resetRoute(); gameView.setPaused(false); }
+                    invalidate(); return true;
+                }
+                if(tx<w*0.19f && ty<h*0.29f) { gameView.setPaused(true); invalidate(); return true; }
                 int control=controlAt(e.getX(idx),e.getY(idx));
                 if(control==0) return false;
                 if(control==1||control==2) steerPointer=id;
@@ -127,7 +155,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    @Override protected void onPause(){super.onPause();if(gameView!=null)gameView.onPause();}
+    @Override protected void onPause(){super.onPause();if(gameView!=null){gameView.saveGame();gameView.onPause();}}
     @Override protected void onResume(){super.onResume();if(gameView!=null)gameView.onResume();hideSystemUi();}
 }
 
@@ -147,6 +175,13 @@ class AstraGameView extends GLSurfaceView {
     }
     public void setDriveControls(float steering,float gas,float brake) { renderer.setDriveControls(steering,gas,brake); }
     public float getSpeed() { return renderer.getSpeed(); }
+    public int getMoney() { return renderer.getMoney(); }
+    public int getMissionNumber() { return renderer.getMissionNumber(); }
+    public int getMissionDistance() { return renderer.getMissionDistance(); }
+    public boolean isPaused() { return renderer.isPaused(); }
+    public void setPaused(boolean value) { renderer.setPaused(value); }
+    public void resetRoute() { renderer.resetRoute(); }
+    public void saveGame() { renderer.saveGame(); }
     @Override public boolean onTouchEvent(MotionEvent e) {
         int action=e.getActionMasked(), index=e.getActionIndex();
         if(action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN) {
@@ -182,8 +217,12 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     private FloatBuffer cubeBuffer;
     private int program,posHandle,mvpHandle,colorHandle;
     private volatile float cameraYaw=18f,cameraPitch=-12f,steering=0f,throttle=0f,brake=0f,speed=0f,carYaw=0f;
+    private volatile boolean paused=false;
+    private volatile int money=0,completedMissions=0;
+    private volatile float checkpointZ=75f;
     private float carX=0f,carZ=0f;
-    private long lastFrame;
+    private long lastFrame,lastSave;
+    private final SharedPreferences save;
     private final float[] cube={
       -1,-1,1, 1,-1,1, 1,1,1, -1,-1,1, 1,1,1, -1,1,1,
       -1,-1,-1, -1,1,-1, 1,1,-1, -1,-1,-1, 1,1,-1, 1,-1,-1,
@@ -192,7 +231,19 @@ class AstraRenderer implements GLSurfaceView.Renderer {
       1,-1,-1, 1,1,-1, 1,1,1, 1,-1,-1, 1,1,1, 1,-1,1,
       -1,-1,-1, -1,-1,1, -1,1,1, -1,-1,-1, -1,1,1, -1,1,-1
     };
-    public AstraRenderer(Context context) {}
+    public AstraRenderer(Context context) {
+        save=context.getSharedPreferences("astra_progress",Context.MODE_PRIVATE);
+        money=save.getInt("money",0); completedMissions=save.getInt("missions",0);
+        carX=save.getFloat("carX",0f); carZ=save.getFloat("carZ",0f); carYaw=save.getFloat("carYaw",0f);
+        checkpointZ=save.getFloat("checkpointZ",carZ+75f);
+    }
+    public int getMoney(){return money;}
+    public int getMissionNumber(){return completedMissions+1;}
+    public int getMissionDistance(){return Math.max(0,Math.round(checkpointZ-carZ));}
+    public boolean isPaused(){return paused;}
+    public void setPaused(boolean value){paused=value; if(value){steering=throttle=brake=0f;saveGame();}}
+    public void resetRoute(){carX=0f;carZ=0f;carYaw=0f;speed=0f;checkpointZ=75f;steering=throttle=brake=0f;saveGame();}
+    public void saveGame(){save.edit().putInt("money",money).putInt("missions",completedMissions).putFloat("carX",carX).putFloat("carZ",carZ).putFloat("carYaw",carYaw).putFloat("checkpointZ",checkpointZ).apply();}
     public void dragCamera(float dx,float dy){cameraYaw-=dx*0.32f;cameraPitch=Math.max(-28f,Math.min(14f,cameraPitch-dy*0.22f));}
     public void setDriveInput(float x,float y){setDriveControls(x,Math.max(0,y),Math.max(0,-y));}
     public void setDriveControls(float steer,float gas,float brakeInput){steering=steer;throttle=gas;brake=brakeInput;}
@@ -217,14 +268,21 @@ class AstraRenderer implements GLSurfaceView.Renderer {
 
     @Override public void onDrawFrame(GL10 gl){
         long now=System.currentTimeMillis();float dt=Math.min(0.05f,(now-lastFrame)/1000f);lastFrame=now;
-        if(brake>0.05f)speed=Math.max(0f,speed-190f*brake*dt);
-        else if(throttle>0.05f)speed=Math.min(165f,speed+34f*throttle*dt);
-        else speed=Math.max(0f,speed-12f*dt);
-        carYaw+=steering*(speed/165f)*78f*dt;
-        float travel=(speed/10f)*dt;
-        float yawRad=(float)Math.toRadians(carYaw);
-        carX+=(float)Math.sin(yawRad)*travel;
-        carZ+=(float)Math.cos(yawRad)*travel;
+        if(!paused) {
+            if(brake>0.05f)speed=Math.max(0f,speed-190f*brake*dt);
+            else if(throttle>0.05f)speed=Math.min(165f,speed+34f*throttle*dt);
+            else speed=Math.max(0f,speed-12f*dt);
+            carYaw+=steering*(speed/165f)*78f*dt;
+            float travel=(speed/10f)*dt;
+            float yawRad=(float)Math.toRadians(carYaw);
+            carX+=(float)Math.sin(yawRad)*travel;
+            carZ+=(float)Math.cos(yawRad)*travel;
+            if(Math.abs(carX)>5.7f) speed=Math.max(0f,speed-48f*dt);
+            if(carZ>=checkpointZ) {
+                money+=250; completedMissions++; checkpointZ+=100f; saveGame();
+            }
+            if(now-lastSave>5000){saveGame();lastSave=now;}
+        } else { speed=0f; }
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
         GLES20.glUseProgram(program);
         GLES20.glEnableVertexAttribArray(posHandle);
@@ -262,6 +320,12 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         for(int z=-64;z<=96;z+=32){
             palm(-10.2f,carZ+z);palm(10.2f,carZ+z+8);
         }
+        // Mission checkpoint gate, always placed ahead on the road.
+        drawBox(-2.35f,1.45f,checkpointZ,0.13f,1.55f,0.13f,0.08f,0.88f,0.78f);
+        drawBox(2.35f,1.45f,checkpointZ,0.13f,1.55f,0.13f,0.08f,0.88f,0.78f);
+        drawBox(0f,3.0f,checkpointZ,2.48f,0.13f,0.13f,0.08f,0.88f,0.78f);
+        drawBox(0f,-0.98f,checkpointZ,2.35f,0.035f,0.10f,0.12f,0.95f,0.82f);
+
         // Parked low-poly cars along the side streets.
         parkedCar(-11.5f,carZ-16f,0.85f,0.18f,0.20f,0.22f);
 
