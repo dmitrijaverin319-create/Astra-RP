@@ -222,6 +222,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     private FloatBuffer cubeBuffer;
     private int program,posHandle,mvpHandle,colorHandle;
     private volatile float cameraYaw=18f,cameraPitch=-12f,steering=0f,throttle=0f,brake=0f,reverse=0f,speed=0f,carYaw=0f;
+    private float steeringApplied=0f;
     private volatile boolean paused=false;
     private volatile int money=0,completedMissions=0;
     private volatile float checkpointZ=75f;
@@ -247,8 +248,8 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     public int getMissionNumber(){return completedMissions+1;}
     public int getMissionDistance(){return Math.max(0,Math.round(checkpointZ-carZ));}
     public boolean isPaused(){return paused;}
-    public void setPaused(boolean value){paused=value; if(value){steering=throttle=brake=reverse=0f;saveGame();}}
-    public void resetRoute(){carX=0f;carZ=0f;carYaw=0f;speed=0f;wheelAngle=0f;frontWheelAngle=0f;checkpointZ=75f;steering=throttle=brake=reverse=0f;saveGame();}
+    public void setPaused(boolean value){paused=value; if(value){steering=throttle=brake=reverse=0f;steeringApplied=0f;saveGame();}}
+    public void resetRoute(){carX=0f;carZ=0f;carYaw=0f;speed=0f;wheelAngle=0f;frontWheelAngle=0f;checkpointZ=75f;steering=throttle=brake=reverse=0f;steeringApplied=0f;saveGame();}
     public void saveGame(){save.edit().putInt("money",money).putInt("missions",completedMissions).putFloat("carX",carX).putFloat("carZ",carZ).putFloat("carYaw",carYaw).putFloat("checkpointZ",checkpointZ).apply();}
     public void dragCamera(float dx,float dy){cameraYaw-=dx*0.32f;cameraPitch=Math.max(-28f,Math.min(14f,cameraPitch-dy*0.22f));}
     public void setDriveInput(float x,float y){setDriveControls(x,Math.max(0,y),Math.max(0,-y),0f);}
@@ -288,16 +289,17 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             } else if(speed>0f) speed=Math.max(0f,speed-2.2f*dt);
             else speed=Math.min(0f,speed+2.2f*dt);
             float speedMs=((oldSpeed+speed)*0.5f)/3.6f;
-            float steerAngle=(float)Math.toRadians(25f)*steering*(1f-0.88f*Math.min(Math.abs(speed)/135f,1f));
-            // Steering is captured from the pressed button, so wide-screen touch zones cannot invert it.
-            float yawRate=(float)(speedMs/2.85f*Math.tan(steerAngle));
+            steeringApplied+=(steering-steeringApplied)*Math.min(1f,dt*9f);
+            float steerAngle=(float)Math.toRadians(25f)*steeringApplied*(1f-0.88f*Math.min(Math.abs(speed)/135f,1f));
+            // Corrected screen-to-world direction: RIGHT input must turn the SUV to screen-right.
+            float yawRate=(float)(-speedMs/2.85f*Math.tan(steerAngle));
             carYaw+=(float)Math.toDegrees(yawRate*dt);
             float yawRad=(float)Math.toRadians(carYaw);
             float travel=speedMs*dt;
             carX+=(float)Math.sin(yawRad)*travel;
             carZ+=(float)Math.cos(yawRad)*travel;
             wheelAngle+=(float)Math.toDegrees(travel/0.72f);
-            frontWheelAngle=steerAngle;
+            frontWheelAngle=-steerAngle;
             if(Math.abs(carX)>5.25f) {
                 carX=Math.max(-5.25f,Math.min(5.25f,carX));
                 speed*=Math.max(0f,1f-3.5f*dt);
@@ -306,7 +308,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
                 money+=250; completedMissions++; checkpointZ+=100f; saveGame();
             }
             if(now-lastSave>5000){saveGame();lastSave=now;}
-        } else { speed=0f; frontWheelAngle=0f; steering=throttle=brake=reverse=0f; }
+        } else { speed=0f; frontWheelAngle=0f; steering=throttle=brake=reverse=0f;steeringApplied=0f; }
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
         GLES20.glUseProgram(program);
         GLES20.glEnableVertexAttribArray(posHandle);
