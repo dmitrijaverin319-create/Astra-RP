@@ -309,7 +309,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
                 else speed=Math.max(-30f,speed-6.5f*reverse*dt);
             } else if(throttle>0.05f) {
                 if(speed<0f) speed=Math.min(0f,speed+20f*dt);
-                else speed=Math.min(135f,speed+10.5f*throttle*dt);
+                else speed=Math.min(200f,speed+12.5f*throttle*dt);
             } else if(speed>0f) speed=Math.max(0f,speed-2.2f*dt);
             else speed=Math.min(0f,speed+2.2f*dt);
             float speedMs=((oldSpeed+speed)*0.5f)/3.6f;
@@ -318,10 +318,10 @@ class AstraRenderer implements GLSurfaceView.Renderer {
                 trafficCooldown[i]=Math.max(0f,trafficCooldown[i]-dt);
                 if(trafficZ[i]<carZ-110f)trafficZ[i]=carZ+95f+i*7f;
                 if(trafficZ[i]>carZ+110f)trafficZ[i]=carZ-95f-i*7f;
-                if(trafficCooldown[i]<=0f && Math.abs(trafficZ[i]-carZ)<3.8f && Math.abs(trafficX[i]-carX)<2.15f){speed*=0.35f;trafficCooldown[i]=1.25f;}
+                if(trafficCooldown[i]<=0f && Math.abs(trafficZ[i]-carZ)<5.4f && Math.abs(trafficX[i]-carX)<3.55f){speed*=0.35f;trafficCooldown[i]=1.25f;}
             }
             steeringApplied+=(steering-steeringApplied)*Math.min(1f,dt*9f);
-            float steerAngle=(float)Math.toRadians(25f)*steeringApplied*(1f-0.88f*Math.min(Math.abs(speed)/135f,1f));
+            float steerAngle=(float)Math.toRadians(25f)*steeringApplied*(1f-0.88f*Math.min(Math.abs(speed)/200f,1f));
             // Corrected screen-to-world direction: RIGHT input must turn the SUV to screen-right.
             float yawRate=(float)(-speedMs/2.85f*Math.tan(steerAngle));
             carYaw+=(float)Math.toDegrees(yawRate*dt);
@@ -434,13 +434,13 @@ class AstraRenderer implements GLSurfaceView.Renderer {
 
     private void trafficCar(float x,float z,float[] color,boolean opposite){
         float yaw=opposite?180f:0f;
-        trafficBox(x,-0.48f,z,yaw,0.82f,0.38f,1.55f,color[0],color[1],color[2]);
-        trafficBox(x,0.02f,z-0.12f,yaw,0.61f,0.34f,0.78f,0.08f,0.17f,0.22f);
+        trafficBox(x,-0.48f,z,yaw,1.72f,0.66f,2.95f,color[0],color[1],color[2]);
+        trafficBox(x,0.02f,z-0.22f,yaw,1.25f,0.58f,1.48f,0.08f,0.17f,0.22f);
         for(int side=-1;side<=1;side+=2)for(int axle=-1;axle<=1;axle+=2)
-            trafficBox(x+side*0.58f,-0.57f,z+axle*0.92f,yaw,0.16f,0.22f,0.28f,0.018f,0.02f,0.025f);
-        float lampZ=opposite?-1.57f:1.57f;
-        trafficBox(x-0.48f,-0.35f,z+lampZ,yaw,0.16f,0.10f,0.05f,0.95f,0.88f,0.68f);
-        trafficBox(x+0.48f,-0.35f,z+lampZ,yaw,0.16f,0.10f,0.05f,0.95f,0.88f,0.68f);
+            trafficBox(x+side*1.12f,-0.57f,z+axle*1.78f,yaw,0.30f,0.36f,0.52f,0.018f,0.02f,0.025f);
+        float lampZ=opposite?-2.98f:2.98f;
+        trafficBox(x-0.92f,-0.35f,z+lampZ,yaw,0.30f,0.16f,0.08f,0.95f,0.88f,0.68f);
+        trafficBox(x+0.92f,-0.35f,z+lampZ,yaw,0.30f,0.16f,0.08f,0.95f,0.88f,0.68f);
     }
     private void trafficBox(float x,float y,float z,float yaw,float sx,float sy,float sz,float r,float g,float b){
         Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,0,z);Matrix.rotateM(model,0,yaw,0,1,0);Matrix.translateM(model,0,0,y,0);Matrix.scaleM(model,0,sx,sy,sz);
