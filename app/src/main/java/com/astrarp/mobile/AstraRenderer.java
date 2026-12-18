@@ -58,6 +58,8 @@ public class AstraRenderer implements GLSurfaceView.Renderer {
         carYaw+=steering*(speed/250f)*65f*dt;
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
         GLES20.glUseProgram(program);
+        GLES20.glEnableVertexAttribArray(posHandle);
+        GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,0,cubeBuffer);
         float rad=(float)Math.toRadians(cameraYaw);
         float distance=13f;
         float cx=(float)Math.sin(rad)*distance,cz=(float)Math.cos(rad)*distance;
@@ -72,13 +74,13 @@ public class AstraRenderer implements GLSurfaceView.Renderer {
         for(int z=-60;z<=60;z+=9)drawBox(0,-1.055f,z,0.09f,0.012f,3.0f,0.91f,0.83f,0.61f);
 
         // A denser low-poly neighbourhood.
-        for(int i=0;i<7;i++){
+        for(int i=0;i<5;i++){
             float z=-30+i*10;
             city(-10.5f,z,3.2f,3.0f,4.0f+(i%3)*1.1f,0.68f-(i%2)*0.08f,0.48f,0.34f);
             city(10.5f,z+4,3.2f,3.0f,3.6f+(i%2)*1.4f,0.72f,0.61f-(i%3)*0.06f,0.43f);
         }
         // Street lamps.
-        for(int z=-28;z<=28;z+=14){
+        for(int z=-24;z<=24;z+=24){
             drawBox(-6.7f,0.5f,z,0.09f,1.55f,0.09f,0.18f,0.19f,0.20f);
             drawBox(-6.35f,2.0f,z,0.48f,0.07f,0.08f,0.18f,0.19f,0.20f);
             drawBox(-6.0f,1.88f,z,0.22f,0.10f,0.22f,1.0f,0.83f,0.48f);
@@ -87,13 +89,11 @@ public class AstraRenderer implements GLSurfaceView.Renderer {
             drawBox(6.0f,1.88f,z+5,0.22f,0.10f,0.22f,1.0f,0.83f,0.48f);
         }
         // Palm trees with several fronds.
-        for(int z=-24;z<=24;z+=16){
+        for(int z=-24;z<=24;z+=24){
             palm(-7.3f,z);palm(7.3f,z+6);
         }
         // Parked low-poly cars along the side streets.
-        parkedCar(-8.2f,-20f,0.85f,0.18f,0.20f,0.22f);
-        parkedCar(8.2f,-4f,0.72f,0.12f,0.32f,0.58f);
-        parkedCar(-8.2f,18f,0.72f,0.60f,0.18f,0.12f);
+        parkedCar(-8.2f,-16f,0.85f,0.18f,0.20f,0.22f);
 
         // Player SUV: boxy G-Class silhouette with glass, grille, lamps and roof rails.
         carBox(0,-0.36f,0,2.0f,0.66f,3.0f,0.035f,0.045f,0.055f);
@@ -113,13 +113,14 @@ public class AstraRenderer implements GLSurfaceView.Renderer {
             carBox(side*2.12f,-0.52f,axle*1.88f,0.035f,0.28f,0.32f,0.48f,0.50f,0.52f);
         }
         carBox(0,-0.72f,3.12f,1.92f,0.12f,0.16f,0.10f,0.11f,0.12f);
+        GLES20.glDisableVertexAttribArray(posHandle);
     }
 
     private void city(float x,float z,float sx,float sz,float height,float r,float g,float b){
         drawBox(x,height,z,sx,height,sz,r,g,b);
         drawBox(x,height*2.02f,z,sx*1.04f,0.10f,sz*1.04f,r*0.78f,g*0.78f,b*0.78f);
-        for(int row=0;row<Math.max(2,(int)(height/1.6f));row++)
-            for(int col=-1;col<=1;col++)
+        for(int row=0;row<2;row++)
+            for(int col=-1;col<=1;col+=2)
                 drawBox(x+col*sx*0.52f,0.65f+row*1.35f,z+sz+0.035f,sx*0.19f,0.28f,0.04f,0.12f,0.23f,0.29f);
         drawBox(x,0.22f,z+sz+0.04f,sx*0.28f,0.22f,0.05f,0.24f,0.16f,0.11f);
     }
@@ -141,8 +142,7 @@ public class AstraRenderer implements GLSurfaceView.Renderer {
         Matrix.translateM(model,0,x,y,z);Matrix.scaleM(model,0,sx,sy,sz);
         drawModel();
         GLES20.glUniform4f(colorHandle,r,g,b,1f);
-        GLES20.glEnableVertexAttribArray(posHandle);GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,0,cubeBuffer);
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);GLES20.glDisableVertexAttribArray(posHandle);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
     }
     private void drawModel(){
         Matrix.multiplyMM(temp,0,view,0,model,0);Matrix.multiplyMM(mvp,0,projection,0,temp,0);
@@ -151,7 +151,6 @@ public class AstraRenderer implements GLSurfaceView.Renderer {
     private void drawBox(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
         Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,y,z);Matrix.scaleM(model,0,sx,sy,sz);
         drawModel();GLES20.glUniform4f(colorHandle,r,g,b,1f);
-        GLES20.glEnableVertexAttribArray(posHandle);GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,0,cubeBuffer);
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);GLES20.glDisableVertexAttribArray(posHandle);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
     }
 }
