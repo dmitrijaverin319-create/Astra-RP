@@ -50,8 +50,8 @@ public class MainActivity extends Activity {
 
     private class HudView extends View {
         private final Paint p = new Paint(3);
-        private int steerPointer=-1, gasPointer=-1, brakePointer=-1;
-        private float steer=0f, gas=0f, brake=0f;
+        private int steerPointer=-1, gasPointer=-1, brakePointer=-1, reversePointer=-1;
+        private float steer=0f, gas=0f, brake=0f, reverse=0f, steerDirection=0f;
         HudView() { super(MainActivity.this); }
 
         @Override protected void onDraw(Canvas c) {
@@ -60,17 +60,18 @@ public class MainActivity extends Activity {
             float w=getWidth(), h=getHeight(), unit=Math.min(w,h);
             drawButton(c,w*0.10f,h*0.82f,unit*0.075f,"◀", steer<0);
             drawButton(c,w*0.25f,h*0.82f,unit*0.075f,"▶", steer>0);
-            drawButton(c,w*0.84f,h*0.82f,unit*0.082f,"ГАЗ", gas>0);
-            drawButton(c,w*0.94f,h*0.82f,unit*0.082f,"ТОРМОЗ", brake>0);
+            drawButton(c,w*0.68f,h*0.82f,unit*0.070f,"R", reverse>0);
+            drawButton(c,w*0.81f,h*0.82f,unit*0.075f,"ГАЗ", gas>0);
+            drawButton(c,w*0.94f,h*0.82f,unit*0.075f,"ТОРМ", brake>0);
 
             // Compact digital speedometer.
             float boxW=unit*0.30f, boxH=unit*0.105f, left=w-boxW-unit*0.035f, top=unit*0.035f;
             p.setColor(Color.argb(185,8,13,18)); c.drawRoundRect(left,top,left+boxW,top+boxH,18,18,p);
             p.setColor(Color.WHITE); p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
             p.setTextAlign(Paint.Align.RIGHT); p.setTextSize(unit*0.060f);
-            c.drawText(String.valueOf(Math.round(gameView.getSpeed()))+"",left+boxW*0.72f,top+boxH*0.70f,p);
+            c.drawText(String.valueOf(Math.round(Math.abs(gameView.getSpeed())))+"",left+boxW*0.72f,top+boxH*0.70f,p);
             p.setTextAlign(Paint.Align.LEFT); p.setTextSize(unit*0.022f);
-            c.drawText("KM/H",left+boxW*0.76f,top+boxH*0.68f,p);
+            c.drawText("KM/H  "+(gameView.getSpeed() < -0.5f ? "R" : (gameView.getSpeed() > 0.5f ? "D" : "N")),left+boxW*0.76f,top+boxH*0.68f,p);
             p.setColor(Color.argb(220,255,255,255)); p.setTextSize(unit*0.020f);
             c.drawText("ASTRA RP  •  BRABUS",left+unit*0.018f,top+boxH*0.34f,p);
 
@@ -110,12 +111,13 @@ public class MainActivity extends Activity {
             if(y<h*0.67f) return 0;
             if(Math.hypot(x-w*0.10f,y-h*0.82f)<r) return 1;
             if(Math.hypot(x-w*0.25f,y-h*0.82f)<r) return 2;
-            if(Math.hypot(x-w*0.84f,y-h*0.82f)<r) return 3;
+            if(Math.hypot(x-w*0.68f,y-h*0.82f)<r) return 5;
+            if(Math.hypot(x-w*0.81f,y-h*0.82f)<r) return 3;
             if(Math.hypot(x-w*0.94f,y-h*0.82f)<r) return 4;
             return 0;
         }
         private void apply() {
-            gameView.setDriveControls(steer,gas,brake);
+            gameView.setDriveControls(steer,gas,brake,reverse);
             invalidate();
         }
         @Override public boolean onTouchEvent(MotionEvent e) {
@@ -130,9 +132,10 @@ public class MainActivity extends Activity {
                 if(tx<w*0.19f && ty<h*0.29f) { gameView.setPaused(true); invalidate(); return true; }
                 int control=controlAt(e.getX(idx),e.getY(idx));
                 if(control==0) return false;
-                if(control==1||control==2) steerPointer=id;
+                if(control==1||control==2) { steerPointer=id; steerDirection=(control==1?-1f:1f); }
                 if(control==3) gasPointer=id;
                 if(control==4) brakePointer=id;
+                if(control==5) reversePointer=id;
                 updatePointers(e); apply(); return true;
             }
             if(a==MotionEvent.ACTION_MOVE) { updatePointers(e); apply(); return true; }
@@ -140,17 +143,19 @@ public class MainActivity extends Activity {
                 if(id==steerPointer) steerPointer=-1;
                 if(id==gasPointer) gasPointer=-1;
                 if(id==brakePointer) brakePointer=-1;
+                if(id==reversePointer) reversePointer=-1;
                 updatePointers(e); apply(); return true;
             }
             return true;
         }
         private void updatePointers(MotionEvent e) {
-            steer=gas=brake=0f;
+            steer=gas=brake=reverse=0f;
             for(int i=0;i<e.getPointerCount();i++) {
                 int id=e.getPointerId(i);
-                if(id==steerPointer) steer=e.getX(i)<getWidth()*0.175f?-1f:1f;
+                if(id==steerPointer) steer=steerDirection;
                 if(id==gasPointer) gas=1f;
                 if(id==brakePointer) brake=1f;
+                if(id==reversePointer) reverse=1f;
             }
         }
     }
@@ -173,7 +178,7 @@ class AstraGameView extends GLSurfaceView {
         setRenderer(renderer);
         setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
     }
-    public void setDriveControls(float steering,float gas,float brake) { renderer.setDriveControls(steering,gas,brake); }
+    public void setDriveControls(float steering,float gas,float brake,float reverse) { renderer.setDriveControls(steering,gas,brake,reverse); }
     public float getSpeed() { return renderer.getSpeed(); }
     public int getMoney() { return renderer.getMoney(); }
     public int getMissionNumber() { return renderer.getMissionNumber(); }
@@ -216,7 +221,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     private final float[] projection=new float[16],view=new float[16],model=new float[16],temp=new float[16],mvp=new float[16];
     private FloatBuffer cubeBuffer;
     private int program,posHandle,mvpHandle,colorHandle;
-    private volatile float cameraYaw=18f,cameraPitch=-12f,steering=0f,throttle=0f,brake=0f,speed=0f,carYaw=0f;
+    private volatile float cameraYaw=18f,cameraPitch=-12f,steering=0f,throttle=0f,brake=0f,reverse=0f,speed=0f,carYaw=0f;
     private volatile boolean paused=false;
     private volatile int money=0,completedMissions=0;
     private volatile float checkpointZ=75f;
@@ -242,12 +247,12 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     public int getMissionNumber(){return completedMissions+1;}
     public int getMissionDistance(){return Math.max(0,Math.round(checkpointZ-carZ));}
     public boolean isPaused(){return paused;}
-    public void setPaused(boolean value){paused=value; if(value){steering=throttle=brake=0f;saveGame();}}
-    public void resetRoute(){carX=0f;carZ=0f;carYaw=0f;speed=0f;wheelAngle=0f;frontWheelAngle=0f;checkpointZ=75f;steering=throttle=brake=0f;saveGame();}
+    public void setPaused(boolean value){paused=value; if(value){steering=throttle=brake=reverse=0f;saveGame();}}
+    public void resetRoute(){carX=0f;carZ=0f;carYaw=0f;speed=0f;wheelAngle=0f;frontWheelAngle=0f;checkpointZ=75f;steering=throttle=brake=reverse=0f;saveGame();}
     public void saveGame(){save.edit().putInt("money",money).putInt("missions",completedMissions).putFloat("carX",carX).putFloat("carZ",carZ).putFloat("carYaw",carYaw).putFloat("checkpointZ",checkpointZ).apply();}
     public void dragCamera(float dx,float dy){cameraYaw-=dx*0.32f;cameraPitch=Math.max(-28f,Math.min(14f,cameraPitch-dy*0.22f));}
     public void setDriveInput(float x,float y){setDriveControls(x,Math.max(0,y),Math.max(0,-y));}
-    public void setDriveControls(float steer,float gas,float brakeInput){steering=steer;throttle=gas;brake=brakeInput;}
+    public void setDriveControls(float steer,float gas,float brakeInput,float reverseInput){steering=steer;throttle=gas;brake=brakeInput;reverse=reverseInput;}
     public float getSpeed(){return speed;}
 
     @Override public void onSurfaceCreated(GL10 gl,EGLConfig config){
@@ -271,11 +276,20 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         long now=System.currentTimeMillis();float dt=Math.min(0.05f,(now-lastFrame)/1000f);lastFrame=now;
         if(!paused) {
             float oldSpeed=speed;
-            if(brake>0.05f) speed=Math.max(0f,speed-25.2f*brake*dt);
-            else if(throttle>0.05f) speed=Math.min(135f,speed+9.0f*throttle*dt);
-            else speed=Math.max(0f,speed-1.8f*dt);
+            if(brake>0.05f) {
+                if(speed>0f) speed=Math.max(0f,speed-27f*brake*dt);
+                else speed=Math.min(0f,speed+27f*brake*dt);
+            } else if(reverse>0.05f) {
+                if(speed>0f) speed=Math.max(0f,speed-22f*dt);
+                else speed=Math.max(-30f,speed-6.5f*reverse*dt);
+            } else if(throttle>0.05f) {
+                if(speed<0f) speed=Math.min(0f,speed+20f*dt);
+                else speed=Math.min(135f,speed+10.5f*throttle*dt);
+            } else if(speed>0f) speed=Math.max(0f,speed-2.2f*dt);
+            else speed=Math.min(0f,speed+2.2f*dt);
             float speedMs=((oldSpeed+speed)*0.5f)/3.6f;
-            float steerAngle=(float)Math.toRadians(22f)*steering*(1f-0.93f*Math.min(speed/135f,1f));
+            float steerAngle=(float)Math.toRadians(25f)*steering*(1f-0.88f*Math.min(Math.abs(speed)/135f,1f));
+            // Steering is captured from the pressed button, so wide-screen touch zones cannot invert it.
             float yawRate=(float)(speedMs/2.85f*Math.tan(steerAngle));
             carYaw+=(float)Math.toDegrees(yawRate*dt);
             float yawRad=(float)Math.toRadians(carYaw);
@@ -286,13 +300,13 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             frontWheelAngle=steerAngle;
             if(Math.abs(carX)>5.25f) {
                 carX=Math.max(-5.25f,Math.min(5.25f,carX));
-                speed=Math.max(0f,speed-18f*dt);
+                speed*=Math.max(0f,1f-3.5f*dt);
             }
-            if(carZ>=checkpointZ && Math.abs(carX)<2.05f) {
+            if(speed>0f && carZ>=checkpointZ && Math.abs(carX)<2.05f) {
                 money+=250; completedMissions++; checkpointZ+=100f; saveGame();
             }
             if(now-lastSave>5000){saveGame();lastSave=now;}
-        } else { speed=0f; frontWheelAngle=0f; }
+        } else { speed=0f; frontWheelAngle=0f; steering=throttle=brake=reverse=0f; }
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
         GLES20.glUseProgram(program);
         GLES20.glEnableVertexAttribArray(posHandle);
@@ -360,6 +374,15 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         carBox(0,0.05f,3.12f,0.72f,0.25f,0.035f,0.72f,0.75f,0.70f);
         carBox(-1.35f,0.08f,3.10f,0.32f,0.22f,0.06f,0.98f,0.91f,0.68f);
         carBox(1.35f,0.08f,3.10f,0.32f,0.22f,0.06f,0.98f,0.91f,0.68f);
+        // Front, brake and reverse lamps.
+        carBox(-1.35f,0.02f,3.17f,0.30f,0.16f,0.07f,0.92f,0.94f,0.82f);
+        carBox(1.35f,0.02f,3.17f,0.30f,0.16f,0.07f,0.92f,0.94f,0.82f);
+        float rearLamp=brake>0.05f?1f:0.65f;
+        carBox(-1.35f,0.02f,-3.17f,0.30f,0.16f,0.07f,rearLamp,0.025f,0.025f);
+        carBox(1.35f,0.02f,-3.17f,0.30f,0.16f,0.07f,rearLamp,0.025f,0.025f);
+        float reverseLamp=reverse>0.05f?0.95f:0.20f;
+        carBox(-0.55f,-0.01f,-3.18f,0.25f,0.12f,0.06f,reverseLamp,reverseLamp,reverseLamp*0.92f);
+        carBox(0.55f,-0.01f,-3.18f,0.25f,0.12f,0.06f,reverseLamp,reverseLamp,reverseLamp*0.92f);
         carBox(0,-0.10f,-3.06f,1.84f,0.30f,0.09f,0.72f,0.05f,0.04f);
         carBox(0,1.43f,-0.28f,1.30f,0.08f,1.35f,0.025f,0.03f,0.035f);
         for(int side=-1;side<=1;side+=2)for(int axle=-1;axle<=1;axle+=2){
