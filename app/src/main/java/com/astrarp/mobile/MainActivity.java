@@ -222,6 +222,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     private volatile float checkpointZ=75f;
     private float carX=0f,carZ=0f;
     private long lastFrame,lastSave;
+    private float wheelAngle=0f,frontWheelAngle=0f;
     private final SharedPreferences save;
     private final float[] cube={
       -1,-1,1, 1,-1,1, 1,1,1, -1,-1,1, 1,1,1, -1,1,1,
@@ -242,7 +243,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     public int getMissionDistance(){return Math.max(0,Math.round(checkpointZ-carZ));}
     public boolean isPaused(){return paused;}
     public void setPaused(boolean value){paused=value; if(value){steering=throttle=brake=0f;saveGame();}}
-    public void resetRoute(){carX=0f;carZ=0f;carYaw=0f;speed=0f;checkpointZ=75f;steering=throttle=brake=0f;saveGame();}
+    public void resetRoute(){carX=0f;carZ=0f;carYaw=0f;speed=0f;wheelAngle=0f;frontWheelAngle=0f;checkpointZ=75f;steering=throttle=brake=0f;saveGame();}
     public void saveGame(){save.edit().putInt("money",money).putInt("missions",completedMissions).putFloat("carX",carX).putFloat("carZ",carZ).putFloat("carYaw",carYaw).putFloat("checkpointZ",checkpointZ).apply();}
     public void dragCamera(float dx,float dy){cameraYaw-=dx*0.32f;cameraPitch=Math.max(-28f,Math.min(14f,cameraPitch-dy*0.22f));}
     public void setDriveInput(float x,float y){setDriveControls(x,Math.max(0,y),Math.max(0,-y));}
@@ -269,29 +270,43 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     @Override public void onDrawFrame(GL10 gl){
         long now=System.currentTimeMillis();float dt=Math.min(0.05f,(now-lastFrame)/1000f);lastFrame=now;
         if(!paused) {
-            if(brake>0.05f)speed=Math.max(0f,speed-190f*brake*dt);
-            else if(throttle>0.05f)speed=Math.min(165f,speed+34f*throttle*dt);
-            else speed=Math.max(0f,speed-12f*dt);
-            carYaw+=steering*(speed/165f)*78f*dt;
-            float travel=(speed/10f)*dt;
+            float oldSpeed=speed;
+            if(brake>0.05f) speed=Math.max(0f,speed-25.2f*brake*dt);
+            else if(throttle>0.05f) speed=Math.min(135f,speed+9.0f*throttle*dt);
+            else speed=Math.max(0f,speed-1.8f*dt);
+            float speedMs=((oldSpeed+speed)*0.5f)/3.6f;
+            float steerAngle=(float)Math.toRadians(22f)*steering*(1f-0.93f*Math.min(speed/135f,1f));
+            float yawRate=(float)(speedMs/2.85f*Math.tan(steerAngle));
+            carYaw+=(float)Math.toDegrees(yawRate*dt);
             float yawRad=(float)Math.toRadians(carYaw);
+            float travel=speedMs*dt;
             carX+=(float)Math.sin(yawRad)*travel;
             carZ+=(float)Math.cos(yawRad)*travel;
-            if(Math.abs(carX)>5.7f) speed=Math.max(0f,speed-48f*dt);
-            if(carZ>=checkpointZ) {
+            wheelAngle+=(float)Math.toDegrees(travel/0.72f);
+            frontWheelAngle=steerAngle;
+            if(Math.abs(carX)>5.25f) {
+                carX=Math.max(-5.25f,Math.min(5.25f,carX));
+                speed=Math.max(0f,speed-18f*dt);
+            }
+            if(carZ>=checkpointZ && Math.abs(carX)<2.05f) {
                 money+=250; completedMissions++; checkpointZ+=100f; saveGame();
             }
             if(now-lastSave>5000){saveGame();lastSave=now;}
-        } else { speed=0f; }
+        } else { speed=0f; frontWheelAngle=0f; }
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
         GLES20.glUseProgram(program);
         GLES20.glEnableVertexAttribArray(posHandle);
         GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,0,cubeBuffer);
-        float rad=(float)Math.toRadians(cameraYaw);
-        float distance=13f;
-        float cx=(float)Math.sin(rad)*distance,cz=(float)Math.cos(rad)*distance;
-        float cy=4.2f-(float)Math.sin(Math.toRadians(cameraPitch))*3f;
-        Matrix.setLookAtM(view,0,cx,cy,cz,0,0.15f,0,0,1,0);
+        float heading=(float)Math.toRadians(carYaw);
+        float orbit=(float)Math.toRadians(cameraYaw);
+        float followYaw=heading+orbit;
+        float distance=11.5f;
+        float cx=carX-(float)Math.sin(followYaw)*distance;
+        float cz=carZ-(float)Math.cos(followYaw)*distance;
+        float cy=3.6f-(float)Math.sin(Math.toRadians(cameraPitch))*2.4f;
+        float lookX=carX+(float)Math.sin(heading)*5.5f;
+        float lookZ=carZ+(float)Math.cos(heading)*5.5f;
+        Matrix.setLookAtM(view,0,cx,cy,cz,lookX,0.45f,lookZ,0,1,0);
 
         // Ground, road, pavements and lane markings.
         drawBox(0,-1.30f,carZ,90,0.12f,240,0.19f,0.43f,0.19f);
@@ -329,7 +344,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         // Parked low-poly cars along the side streets.
         parkedCar(-11.5f,carZ-16f,0.85f,0.18f,0.20f,0.22f);
 
-        // Player SUV: boxy G-Class silhouette with glass, grille, lamps and roof rails.
+        // Player SUV: world-space chassis with animated steering and wheels.
         carBox(0,-0.36f,0,2.0f,0.66f,3.0f,0.035f,0.045f,0.055f);
         carBox(0,0.58f,-0.30f,1.66f,0.82f,1.58f,0.045f,0.06f,0.075f);
         carBox(0,0.64f,1.12f,1.48f,0.52f,0.06f,0.10f,0.20f,0.25f);
@@ -343,8 +358,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         carBox(0,-0.10f,-3.06f,1.84f,0.30f,0.09f,0.72f,0.05f,0.04f);
         carBox(0,1.43f,-0.28f,1.30f,0.08f,1.35f,0.025f,0.03f,0.035f);
         for(int side=-1;side<=1;side+=2)for(int axle=-1;axle<=1;axle+=2){
-            carBox(side*1.94f,-0.52f,axle*1.88f,0.30f,0.62f,0.70f,0.018f,0.02f,0.025f);
-            carBox(side*2.12f,-0.52f,axle*1.88f,0.035f,0.28f,0.32f,0.48f,0.50f,0.52f);
+            wheel(side*1.94f,-0.52f,axle*1.88f,axle==1);
         }
         carBox(0,-0.72f,3.12f,1.92f,0.12f,0.16f,0.10f,0.11f,0.12f);
         GLES20.glDisableVertexAttribArray(posHandle);
@@ -372,10 +386,33 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             drawBox(x+side*sx*0.92f,-0.58f,z+axle,0.15f,0.28f,0.30f,0.025f,0.025f,0.03f);
     }
     private void carBox(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
-        Matrix.setIdentityM(model,0);Matrix.rotateM(model,0,carYaw,0,1,0);
-        Matrix.translateM(model,0,x,y,z);Matrix.scaleM(model,0,sx,sy,sz);
+        Matrix.setIdentityM(model,0);
+        Matrix.translateM(model,0,carX,0,carZ);
+        Matrix.rotateM(model,0,carYaw,0,1,0);
+        Matrix.translateM(model,0,x,y,z);
+        Matrix.scaleM(model,0,sx,sy,sz);
         drawModel();
         GLES20.glUniform4f(colorHandle,r,g,b,1f);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
+    }
+    private void wheel(float x,float y,float z,boolean front){
+        Matrix.setIdentityM(model,0);
+        Matrix.translateM(model,0,carX,0,carZ);
+        Matrix.rotateM(model,0,carYaw,0,1,0);
+        Matrix.translateM(model,0,x,y,z);
+        if(front) Matrix.rotateM(model,0,(float)Math.toDegrees(frontWheelAngle),0,1,0);
+        Matrix.rotateM(model,0,wheelAngle,1,0,0);
+        Matrix.scaleM(model,0,0.30f,0.62f,0.70f);
+        drawModel(); GLES20.glUniform4f(colorHandle,0.018f,0.02f,0.025f,1f);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
+        Matrix.setIdentityM(model,0);
+        Matrix.translateM(model,0,carX,0,carZ);
+        Matrix.rotateM(model,0,carYaw,0,1,0);
+        Matrix.translateM(model,0,x*1.09f,y,z);
+        if(front) Matrix.rotateM(model,0,(float)Math.toDegrees(frontWheelAngle),0,1,0);
+        Matrix.rotateM(model,0,wheelAngle,1,0,0);
+        Matrix.scaleM(model,0,0.035f,0.28f,0.32f);
+        drawModel(); GLES20.glUniform4f(colorHandle,0.48f,0.50f,0.52f,1f);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
     }
     private void drawModel(){
@@ -383,7 +420,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniformMatrix4fv(mvpHandle,1,false,mvp,0);
     }
     private void drawBox(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
-        Matrix.setIdentityM(model,0);Matrix.rotateM(model,0,-carYaw,0,1,0);Matrix.translateM(model,0,-carX,0,-carZ);Matrix.translateM(model,0,x,y,z);Matrix.scaleM(model,0,sx,sy,sz);
+        Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,y,z);Matrix.scaleM(model,0,sx,sy,sz);
         drawModel();GLES20.glUniform4f(colorHandle,r,g,b,1f);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
     }
