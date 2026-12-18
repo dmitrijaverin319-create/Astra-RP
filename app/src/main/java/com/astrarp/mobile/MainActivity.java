@@ -99,7 +99,10 @@ public class MainActivity extends Activity {
                 c.drawRoundRect(w*0.31f,h*0.52f,w*0.69f,h*0.65f,18,18,p);
                 p.setColor(Color.rgb(15,35,50)); c.drawText("ПРОДОЛЖИТЬ",w*0.5f,h*0.605f,p);
                 p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.31f,h*0.69f,w*0.69f,h*0.82f,18,18,p);
-                p.setColor(Color.rgb(15,35,50)); c.drawText("СБРОСИТЬ МАРШРУТ",w*0.5f,h*0.775f,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawRoundRect(w*0.31f,h*0.64f,w*0.69f,h*0.75f,18,18,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawText("◀   "+gameView.getCarName()+"   ▶",w*0.5f,h*0.705f,p);
+                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.31f,h*0.78f,w*0.69f,h*0.89f,18,18,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawText("СБРОСИТЬ МАРШРУТ",w*0.5f,h*0.85f,p);
             }
         }
 
@@ -132,8 +135,9 @@ public class MainActivity extends Activity {
             if(a==MotionEvent.ACTION_DOWN || a==MotionEvent.ACTION_POINTER_DOWN) {
                 float tx=e.getX(idx), ty=e.getY(idx), w=getWidth(), h=getHeight();
                 if(gameView.isPaused()) {
-                    if(ty>h*0.50f && ty<h*0.67f && Math.abs(tx-w*0.5f)<w*0.22f) gameView.setPaused(false);
-                    else if(ty>h*0.68f && ty<h*0.84f && Math.abs(tx-w*0.5f)<w*0.22f) { gameView.resetRoute(); gameView.setPaused(false); }
+                    if(ty>h*0.48f && ty<h*0.60f && Math.abs(tx-w*0.5f)<w*0.22f) gameView.setPaused(false);
+                    else if(ty>h*0.63f && ty<h*0.76f && Math.abs(tx-w*0.5f)<w*0.22f) gameView.cycleCar(tx<w*0.5f?-1:1);
+                    else if(ty>h*0.78f && ty<h*0.91f && Math.abs(tx-w*0.5f)<w*0.22f) { gameView.resetRoute(); gameView.setPaused(false); }
                     invalidate(); return true;
                 }
                 if(tx<w*0.19f && ty<h*0.29f) { gameView.setPaused(true); invalidate(); return true; }
@@ -396,8 +400,13 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         for(int i=-2;i<=2;i++) parkedCar(-11.5f,(parkingBlock+i)*60f+22f,0.85f,0.18f,0.20f,0.22f);
 
         // Player SUV: world-space chassis with animated steering and wheels.
-        carBox(0,-0.36f,0,2.0f,0.66f,3.0f,0.035f,0.045f,0.055f);
-        carBox(0,0.58f,-0.30f,1.66f,0.82f,1.58f,0.045f,0.06f,0.075f);
+        float bodyR=selectedCar==1?0.10f:(selectedCar==2?0.48f:0.035f);
+        float bodyG=selectedCar==1?0.12f:(selectedCar==2?0.50f:0.045f);
+        float bodyB=selectedCar==1?0.16f:(selectedCar==2?0.54f:0.055f);
+        float roofY=selectedCar==1?0.48f:(selectedCar==2?0.53f:0.58f);
+        float roofZ=selectedCar==1?1.30f:(selectedCar==2?1.48f:1.58f);
+        carBox(0,-0.36f,0,selectedCar==2?1.85f:2.0f,0.66f,3.0f,bodyR,bodyG,bodyB);
+        carBox(0,roofY,-0.30f,selectedCar==1?1.58f:1.66f,selectedCar==1?0.62f:0.82f,roofZ,bodyR+0.025f,bodyG+0.025f,bodyB+0.025f);
         carBox(0,0.64f,1.12f,1.48f,0.52f,0.06f,0.10f,0.20f,0.25f);
         carBox(0,0.64f,-1.72f,1.48f,0.52f,0.06f,0.10f,0.20f,0.25f);
         carBox(-1.69f,0.62f,-0.30f,0.035f,0.52f,1.15f,0.10f,0.20f,0.25f);
