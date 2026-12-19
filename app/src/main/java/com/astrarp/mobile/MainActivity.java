@@ -133,7 +133,9 @@ public class MainActivity extends Activity {
                     p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.16f,h*0.56f,w*0.84f,h*0.67f,16,16,p);
                     p.setColor(Color.rgb(15,35,50)); c.drawText("ЧАСТОТА: "+(fps120?"120":"60")+" FPS",w*0.5f,h*0.63f,p);
                     p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.16f,h*0.70f,w*0.84f,h*0.79f,16,16,p);
-                    p.setColor(Color.rgb(15,35,50)); c.drawText("НАЗАД",w*0.5f,h*0.76f,p);
+                    p.setColor(Color.rgb(15,35,50)); c.drawText("КУПИТЬ BMW — 100 000 000 ₽",w*0.5f,h*0.76f,p);
+                    p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.16f,h*0.82f,w*0.84f,h*0.90f,16,16,p);
+                    p.setColor(Color.rgb(15,35,50)); c.drawText("НАЗАД",w*0.5f,h*0.875f,p);
                 }
             }
         }
@@ -196,7 +198,8 @@ public class MainActivity extends Activity {
                     if(settingsOpen){
                         if(ty>h*0.43f && ty<h*0.54f){highGraphics=!highGraphics;gameView.setGraphicsQuality(highGraphics);}
                         else if(ty>h*0.56f && ty<h*0.67f){fps120=!fps120;setRefreshRate(fps120?120f:60f);}
-                        else if(ty>h*0.70f && ty<h*0.79f)settingsOpen=false;
+                        else if(ty>h*0.70f && ty<h*0.79f){gameView.buyBMW();settingsOpen=false;}
+                        else if(ty>h*0.82f && ty<h*0.90f)settingsOpen=false;
                     } else if(ty>h*0.43f && ty<h*0.50f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.setPaused(false);
                     else if(ty>h*0.50f && ty<h*0.57f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.cycleCar(tx<w*0.5f?-1:1);
                     else if(ty>h*0.57f && ty<h*0.64f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.cycleJob();
@@ -283,6 +286,7 @@ class AstraGameView extends GLSurfaceView {
     public int getMissionDistance() { return renderer.getMissionDistance(); }
     public String getCarName() { return renderer.getCarName(); }
     public void cycleCar(int direction) { renderer.cycleCar(direction); }
+    public void buyBMW(){renderer.buyBMW();}
     public boolean isPaused() { return renderer.isPaused(); }
     public void setPaused(boolean value) { renderer.setPaused(value); }
     public void resetRoute() { renderer.resetRoute(); }
@@ -372,8 +376,9 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     public void refuelAndService(){if(!paused || money<100)return;money-=100;fuel=100f;condition=100f;saveGame();}
     public int getMissionNumber(){return completedMissions+1;}
     public int getMissionDistance(){return Math.max(0,Math.round(checkpointZ-carZ));}
-    public String getCarName(){return new String[]{"ASTRA SUV","ASTRA SPORT","ASTRA CITY","ASTRA OFFROAD","ASTRA POLICE","ASTRA GT"}[Math.floorMod(selectedCar,6)];}
-    public void cycleCar(int direction){if(!paused)return;selectedCar=(selectedCar+direction+6)%6;save.edit().putInt("selectedCar",selectedCar).apply();}
+    public String getCarName(){return new String[]{"ASTRA SUV","ASTRA SPORT","ASTRA CITY","ASTRA OFFROAD","ASTRA POLICE","ASTRA GT","BMW M5 EXTREME"}[Math.floorMod(selectedCar,7)];}
+    public void buyBMW(){if(!paused || selectedCar==6 || money<100000000)return;money-=100000000;selectedCar=6;saveGame();}
+    public void cycleCar(int direction){if(!paused)return;selectedCar=(selectedCar+direction+7)%7;save.edit().putInt("selectedCar",selectedCar).apply();}
     public boolean isPaused(){return paused;}
     public void setPaused(boolean value){paused=value; if(value){steering=throttle=brake=reverse=0f;steeringApplied=0f;saveGame();}}
     public void resetRoute(){carX=0f;carZ=0f;carYaw=0f;speed=0f;wheelAngle=0f;frontWheelAngle=0f;checkpointZ=75f;steering=throttle=brake=reverse=0f;steeringApplied=0f;saveGame();}
@@ -428,23 +433,24 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             float oldSpeed=speed;
             float effectiveThrottle=(fuel>0.1f && condition>0.1f)?throttle:0f;
             if(nitro>0.1f && effectiveThrottle>0.1f && fuel>0.2f) fuel=Math.max(0f,fuel-2.8f*dt);
-            fuel=Math.max(0f,fuel-(Math.abs(speed)/2010f)*0.035f*dt);
-            float maxSpeed=2010f;
+            fuel=Math.max(0f,fuel-(Math.abs(speed)/5555f)*0.035f*dt);
+            float maxSpeed=selectedCar==6?5555f:5000f;
             if(condition<45f)maxSpeed*=0.72f;
             if(brake>0.05f) {
-                if(speed>0f) speed=Math.max(0f,speed-27f*brake*dt);
-                else speed=Math.min(0f,speed+27f*brake*dt);
+                float brakingForce=1050f*brake;
+                if(speed>0f) speed=Math.max(0f,speed-brakingForce*dt);
+                else speed=Math.min(0f,speed+brakingForce*dt);
             } else if(reverse>0.05f) {
                 if(speed>0f) speed=Math.max(0f,speed-22f*dt);
                 else speed=Math.max(-30f,speed-6.5f*reverse*dt);
             } else if(effectiveThrottle>0.05f) {
                 if(speed<0f) speed=Math.min(0f,speed+20f*dt);
-                else speed=Math.min(maxSpeed,speed+(95f+tuneLevel*12f+(nitro>0.1f?180f:0f))*effectiveThrottle*dt);
+                else speed=Math.min(maxSpeed,speed+(420f+tuneLevel*55f+(nitro>0.1f?700f:0f))*effectiveThrottle*dt);
             } else if(speed>0f) speed=Math.max(0f,speed-2.2f*dt);
             else speed=Math.min(0f,speed+2.2f*dt);
             float speedMs=((oldSpeed+speed)*0.5f)/3.6f;
             steeringApplied+=(steering-steeringApplied)*Math.min(1f,dt*9f);
-            float steerAngle=(float)Math.toRadians(25f)*steeringApplied*(1f-0.82f*Math.min(Math.abs(speed)/2010f,1f));
+            float steerAngle=(float)Math.toRadians(25f)*steeringApplied*(1f-0.82f*Math.min(Math.abs(speed)/5555f,1f));
             // Corrected screen-to-world direction: RIGHT input must turn the SUV to screen-right.
             float yawRate=(float)(-speedMs/2.85f*Math.tan(steerAngle));
             carYaw+=(float)Math.toDegrees(yawRate*dt);
@@ -558,11 +564,11 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         // Soft stylized contact shadow under the player's vehicle (low-cost fake shadow).
         drawBox(carX,-0.985f,carZ,2.25f,0.018f,3.55f,0.075f,0.085f,0.09f);
         // Player SUV: world-space chassis with animated steering and wheels.
-        float bodyR=new float[]{0.035f,0.10f,0.48f,0.22f,0.035f,0.62f}[selectedCar%6];
-        float bodyG=new float[]{0.045f,0.12f,0.50f,0.24f,0.08f,0.18f}[selectedCar%6];
-        float bodyB=new float[]{0.055f,0.16f,0.54f,0.12f,0.72f,0.12f}[selectedCar%6];
+        float bodyR=new float[]{0.035f,0.10f,0.48f,0.22f,0.035f,0.62f,0.72f}[selectedCar%7];
+        float bodyG=new float[]{0.045f,0.12f,0.50f,0.24f,0.08f,0.18f,0.74f}[selectedCar%7];
+        float bodyB=new float[]{0.055f,0.16f,0.54f,0.12f,0.72f,0.12f,0.78f}[selectedCar%7];
         float roofY=selectedCar==1?0.48f:(selectedCar==2?0.53f:0.58f);
-        float roofZ=selectedCar==1?1.30f:(selectedCar==2?1.48f:1.58f);
+        float roofZ=selectedCar==1?1.30f:(selectedCar==2?1.48f:(selectedCar==6?1.38f:1.58f));
         carBox(0,-0.36f,0,selectedCar==2?1.85f:2.0f,0.66f,3.0f,bodyR,bodyG,bodyB);
         carBox(0,roofY,-0.30f,selectedCar==1?1.58f:1.66f,selectedCar==1?0.62f:0.82f,roofZ,bodyR+0.025f,bodyG+0.025f,bodyB+0.025f);
         carBox(0,0.64f,1.12f,1.48f,0.52f,0.06f,0.10f,0.20f,0.25f);
@@ -668,6 +674,9 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         Matrix.scaleM(model,0,0.035f,0.28f,0.32f);
         drawModel(); GLES20.glUniform4f(colorHandle,0.48f,0.50f,0.52f,1f);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
+        // Five-spoke alloy rim and center cap.
+        for(int i=0;i<5;i++){float a=(float)(i*Math.PI*2.0/5.0);Matrix.setIdentityM(model,0);Matrix.translateM(model,0,carX,0,carZ);Matrix.rotateM(model,0,carYaw,0,1,0);Matrix.translateM(model,0,x*1.095f,y+(float)Math.sin(a)*0.39f,z+(float)Math.cos(a)*0.39f);if(front)Matrix.rotateM(model,0,(float)Math.toDegrees(frontWheelAngle),0,1,0);Matrix.rotateM(model,0,wheelAngle,1,0,0);Matrix.rotateM(model,0,(float)Math.toDegrees(a),1,0,0);Matrix.scaleM(model,0,0.045f,0.075f,0.34f);drawModel();GLES20.glUniform4f(colorHandle,0.72f,0.75f,0.78f,1f);GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);}
+        Matrix.setIdentityM(model,0);Matrix.translateM(model,0,carX,0,carZ);Matrix.rotateM(model,0,carYaw,0,1,0);Matrix.translateM(model,0,x*1.10f,y,z);if(front)Matrix.rotateM(model,0,(float)Math.toDegrees(frontWheelAngle),0,1,0);Matrix.rotateM(model,0,wheelAngle,1,0,0);Matrix.scaleM(model,0,0.05f,0.13f,0.13f);drawModel();GLES20.glUniform4f(colorHandle,0.88f,0.88f,0.90f,1f);GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
     }
     private void drawModel(){
         Matrix.multiplyMM(temp,0,view,0,model,0);Matrix.multiplyMM(mvp,0,projection,0,temp,0);
