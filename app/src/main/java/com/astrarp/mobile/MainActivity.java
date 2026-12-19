@@ -333,7 +333,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     private float steeringApplied=0f;
     private volatile int selectedCar=0;
     private volatile int jobType=0,wantedStars=0;
-    private volatile boolean propertyOwned=false;
+    private volatile boolean propertyOwned=false,bmwOwned=false;
     private float wantedTimer=0f;
     private volatile boolean paused=false;
     private volatile boolean highGraphics=true;
@@ -360,7 +360,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         checkpointZ=save.getFloat("checkpointZ",carZ+75f);
         selectedCar=save.getInt("selectedCar",0);
         jobType=save.getInt("jobType",0); wantedStars=save.getInt("wantedStars",0);
-        propertyOwned=save.getBoolean("propertyOwned",false);
+        propertyOwned=save.getBoolean("propertyOwned",false); bmwOwned=save.getBoolean("bmwOwned",false);
     }
     public int getMoney(){return money;}
     public float getFuel(){return fuel;}
@@ -377,12 +377,12 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     public int getMissionNumber(){return completedMissions+1;}
     public int getMissionDistance(){return Math.max(0,Math.round(checkpointZ-carZ));}
     public String getCarName(){return new String[]{"ASTRA SUV","ASTRA SPORT","ASTRA CITY","ASTRA OFFROAD","ASTRA POLICE","ASTRA GT","BMW M5 EXTREME"}[Math.floorMod(selectedCar,7)];}
-    public void buyBMW(){if(!paused || selectedCar==6 || money<100000000)return;money-=100000000;selectedCar=6;saveGame();}
-    public void cycleCar(int direction){if(!paused)return;selectedCar=(selectedCar+direction+7)%7;save.edit().putInt("selectedCar",selectedCar).apply();}
+    public void buyBMW(){if(!paused || bmwOwned || money<100000000)return;money-=100000000;bmwOwned=true;selectedCar=6;saveGame();}
+    public void cycleCar(int direction){if(!paused)return;int count=bmwOwned?7:6;selectedCar=(selectedCar+direction+count)%count;save.edit().putInt("selectedCar",selectedCar).apply();}
     public boolean isPaused(){return paused;}
     public void setPaused(boolean value){paused=value; if(value){steering=throttle=brake=reverse=0f;steeringApplied=0f;saveGame();}}
     public void resetRoute(){carX=0f;carZ=0f;carYaw=0f;speed=0f;wheelAngle=0f;frontWheelAngle=0f;checkpointZ=75f;steering=throttle=brake=reverse=0f;steeringApplied=0f;saveGame();}
-    public void saveGame(){save.edit().putFloat("fuel",fuel).putFloat("condition",condition).putInt("tuneLevel",tuneLevel).putInt("money",money).putInt("missions",completedMissions).putFloat("carX",carX).putFloat("carZ",carZ).putFloat("carYaw",carYaw).putFloat("checkpointZ",checkpointZ).putInt("selectedCar",selectedCar).putInt("jobType",jobType).putInt("wantedStars",wantedStars).putBoolean("propertyOwned",propertyOwned).apply();}
+    public void saveGame(){save.edit().putFloat("fuel",fuel).putFloat("condition",condition).putInt("tuneLevel",tuneLevel).putInt("money",money).putInt("missions",completedMissions).putFloat("carX",carX).putFloat("carZ",carZ).putFloat("carYaw",carYaw).putFloat("checkpointZ",checkpointZ).putInt("selectedCar",selectedCar).putInt("jobType",jobType).putInt("wantedStars",wantedStars).putBoolean("propertyOwned",propertyOwned).putBoolean("bmwOwned",bmwOwned).apply();}
     public void dragCamera(float dx,float dy){cameraYaw-=dx*0.32f;cameraPitch=Math.max(-28f,Math.min(14f,cameraPitch-dy*0.22f));}
     public void setDriveInput(float x,float y){setDriveControls(x,Math.max(0,y),Math.max(0,-y),0f,0f);}
     public void setDriveControls(float steer,float gas,float brakeInput,float reverseInput,float nitroInput){steering=steer;throttle=gas;brake=brakeInput;reverse=reverseInput;nitro=nitroInput;}
