@@ -307,11 +307,6 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     private volatile int jobType=0,wantedStars=0;
     private volatile boolean propertyOwned=false;
     private float wantedTimer=0f;
-    private final float[] trafficZ=new float[8];
-    private final float[] trafficX={2.55f,-2.55f,2.55f,-2.55f,4.8f,-4.8f,2.55f,-2.55f};
-    private final float[] trafficSpeed={8.5f,-7.0f,11.0f,-9.0f,6.0f,-8.0f,9.5f,-6.5f};
-    private final float[] trafficCooldown=new float[8];
-    private final float[][] trafficColors={{0.72f,0.12f,0.08f},{0.12f,0.34f,0.72f},{0.78f,0.68f,0.12f},{0.18f,0.52f,0.30f},{0.65f,0.66f,0.69f},{0.12f,0.12f,0.14f},{0.72f,0.35f,0.08f},{0.32f,0.22f,0.52f}};
     private volatile boolean paused=false;
     private volatile int money=0,completedMissions=0;
     private volatile float checkpointZ=75f;
@@ -336,8 +331,6 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         selectedCar=save.getInt("selectedCar",0);
         jobType=save.getInt("jobType",0); wantedStars=save.getInt("wantedStars",0);
         propertyOwned=save.getBoolean("propertyOwned",false);
-        float[] offsets={35f,-25f,78f,-68f,48f,-88f,105f,-112f};
-        for(int i=0;i<trafficZ.length;i++)trafficZ[i]=carZ+offsets[i];
     }
     public int getMoney(){return money;}
     public float getFuel(){return fuel;}
@@ -406,12 +399,6 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         long now=System.currentTimeMillis();float dt=Math.min(0.05f,(now-lastFrame)/1000f);lastFrame=now;
         if(!paused) {
             worldClock+=dt;
-            // Four lightweight traffic vehicles move independently of the player.
-            for(int i=0;i<4;i++) {
-                trafficZ[i]+=trafficSpeed[i]*dt;
-                if(trafficZ[i]<carZ-105f) trafficZ[i]=carZ+105f+(i*13f);
-                if(trafficZ[i]>carZ+135f) trafficZ[i]=carZ-105f-(i*11f);
-            }
             float oldSpeed=speed;
             float effectiveThrottle=(fuel>0.1f && condition>0.1f)?throttle:0f;
             if(nitro>0.1f && effectiveThrottle>0.1f && fuel>0.2f) fuel=Math.max(0f,fuel-2.8f*dt);
@@ -515,11 +502,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         drawBox(0f,3.0f,checkpointZ,2.48f,0.13f,0.13f,0.08f,0.88f,0.78f);
         drawBox(0f,-0.98f,checkpointZ,2.35f,0.035f,0.10f,0.12f,0.95f,0.82f);
 
-        // Lightweight moving traffic: four vehicles, culled outside the nearby road area.
-        for(int i=0;i<4;i++) {
-            if(Math.abs(trafficZ[i]-carZ)<118f) trafficCar(trafficX[i],trafficZ[i],trafficColors[i],trafficSpeed[i]<0f);
-        }
-        // Moving traffic and a simple patrol vehicle while wanted level is active.
+        // No moving civilian traffic; parked cars remain as static street decoration.
         // Parked vehicles and pedestrians make the streets feel inhabited.
         int parkingBlock=(int)Math.floor(carZ/60f);
         for(int i=-3;i<=3;i++) {
@@ -576,20 +559,6 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         GLES20.glDisableVertexAttribArray(posHandle);
     }
 
-    private void trafficCar(float x,float z,float[] color,boolean opposite){
-        float yaw=opposite?180f:0f;
-        trafficBox(x,-0.48f,z,yaw,1.72f,0.66f,2.95f,color[0],color[1],color[2]);
-        trafficBox(x,0.02f,z-0.22f,yaw,1.25f,0.58f,1.48f,0.08f,0.17f,0.22f);
-        for(int side=-1;side<=1;side+=2)for(int axle=-1;axle<=1;axle+=2)
-            trafficBox(x+side*1.12f,-0.57f,z+axle*1.78f,yaw,0.30f,0.36f,0.52f,0.018f,0.02f,0.025f);
-        float lampZ=opposite?-2.98f:2.98f;
-        trafficBox(x-0.92f,-0.35f,z+lampZ,yaw,0.30f,0.16f,0.08f,0.95f,0.88f,0.68f);
-        trafficBox(x+0.92f,-0.35f,z+lampZ,yaw,0.30f,0.16f,0.08f,0.95f,0.88f,0.68f);
-    }
-    private void trafficBox(float x,float y,float z,float yaw,float sx,float sy,float sz,float r,float g,float b){
-        Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,0,z);Matrix.rotateM(model,0,yaw,0,1,0);Matrix.translateM(model,0,0,y,0);Matrix.scaleM(model,0,sx,sy,sz);
-        drawModel();GLES20.glUniform4f(colorHandle,r,g,b,1f);GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
-    }
     private void city(float x,float z,float sx,float sz,float height,float r,float g,float b){
         drawBox(x,height,z,sx,height,sz,r,g,b);
         drawBox(x,height*2.02f,z,sx*1.04f,0.10f,sz*1.04f,r*0.78f,g*0.78f,b*0.78f);
