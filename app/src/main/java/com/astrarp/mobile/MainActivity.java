@@ -192,9 +192,9 @@ public class MainActivity extends Activity {
                 if(control==4) brakePointer=id;
                 if(control==5) reversePointer=id;
                 if(control==6) nitroPointer=id;
-                updatePointers(e); apply(); return true;
+                updatePointers(e,-1); apply(); return true;
             }
-            if(a==MotionEvent.ACTION_MOVE) { updatePointers(e); apply(); return true; }
+            if(a==MotionEvent.ACTION_MOVE) { updatePointers(e,-1); apply(); return true; }
             if(a==MotionEvent.ACTION_CANCEL) { steerPointer=gasPointer=brakePointer=reversePointer=nitroPointer=-1; updatePointers(e,-1); apply(); return true; }
             if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_POINTER_UP) {
                 if(id==steerPointer) steerPointer=-1;
