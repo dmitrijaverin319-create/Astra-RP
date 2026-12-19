@@ -37,6 +37,9 @@ public class MainActivity extends Activity {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         hideSystemUi();
+        WindowManager.LayoutParams displayParams=getWindow().getAttributes();
+        displayParams.preferredRefreshRate=120f;
+        getWindow().setAttributes(displayParams);
         uiTone = new ToneGenerator(AudioManager.STREAM_MUSIC, 45);
 
         FrameLayout root = new FrameLayout(this);
@@ -46,6 +49,8 @@ public class MainActivity extends Activity {
         root.addView(hud, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
     }
+
+    private void setRefreshRate(float rate){WindowManager.LayoutParams lp=getWindow().getAttributes();lp.preferredRefreshRate=rate;getWindow().setAttributes(lp);}
 
     private void hideSystemUi() {
         getWindow().getDecorView().setSystemUiVisibility(
@@ -57,12 +62,13 @@ public class MainActivity extends Activity {
     private class HudView extends View {
         private final Paint p = new Paint(3);
         private int steerPointer=-1, gasPointer=-1, brakePointer=-1, reversePointer=-1, nitroPointer=-1;
+        private boolean settingsOpen=false, highGraphics=true, fps120=true;
         private float steer=0f, gas=0f, brake=0f, reverse=0f, nitro=0f, steerDirection=0f;
         HudView() { super(MainActivity.this); }
 
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
-            postInvalidateDelayed(50);
+            postInvalidateDelayed(16);
             int currentMission=gameView.getMissionNumber();
             if(currentMission>lastSoundMission && uiTone!=null){uiTone.startTone(ToneGenerator.TONE_PROP_ACK,180);lastSoundMission=currentMission;}
             float w=getWidth(), h=getHeight(), unit=Math.min(w,h);
@@ -115,8 +121,20 @@ public class MainActivity extends Activity {
                 p.setColor(Color.rgb(15,35,50)); c.drawText("НЕДВИЖИМОСТЬ: "+(gameView.hasProperty()?"КУПЛЕНА":"КУПИТЬ 2500₽"),w*0.5f,h*0.755f,p);
                 p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.79f,w*0.78f,h*0.87f,16,16,p);
                 p.setColor(Color.rgb(15,35,50)); c.drawText("ЗАПРАВКА И РЕМОНТ — 100₽",w*0.5f,h*0.835f,p);
-                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.88f,w*0.78f,h*0.96f,16,16,p);
-                p.setColor(Color.rgb(15,35,50)); c.drawText("УЛУЧШИТЬ ДВИГАТЕЛЬ — 500₽",w*0.5f,h*0.935f,p);
+                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.78f,w*0.78f,h*0.85f,16,16,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawText("УЛУЧШИТЬ ДВИГАТЕЛЬ — 500₽",w*0.5f,h*0.835f,p);
+                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.86f,w*0.78f,h*0.93f,16,16,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawText("НАСТРОЙКИ",w*0.5f,h*0.905f,p);
+                if(settingsOpen){
+                    p.setColor(Color.argb(225,4,8,14)); c.drawRect(0,0,w,h,p);
+                    p.setTextAlign(Paint.Align.CENTER); p.setColor(Color.WHITE); p.setTextSize(unit*0.065f); c.drawText("НАСТРОЙКИ",w*0.5f,h*0.34f,p);
+                    p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.16f,h*0.43f,w*0.84f,h*0.54f,16,16,p);
+                    p.setColor(Color.rgb(15,35,50)); p.setTextSize(unit*0.027f); c.drawText("ГРАФИКА: "+(highGraphics?"УЛУЧШЕННАЯ":"ЭКОНОМИЯ"),w*0.5f,h*0.49f,p);
+                    p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.16f,h*0.56f,w*0.84f,h*0.67f,16,16,p);
+                    p.setColor(Color.rgb(15,35,50)); c.drawText("ЧАСТОТА: "+(fps120?"120":"60")+" FPS",w*0.5f,h*0.63f,p);
+                    p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.16f,h*0.70f,w*0.84f,h*0.79f,16,16,p);
+                    p.setColor(Color.rgb(15,35,50)); c.drawText("НАЗАД",w*0.5f,h*0.76f,p);
+                }
             }
         }
 
@@ -175,12 +193,17 @@ public class MainActivity extends Activity {
             if(a==MotionEvent.ACTION_DOWN || a==MotionEvent.ACTION_POINTER_DOWN) {
                 float tx=e.getX(idx), ty=e.getY(idx), w=getWidth(), h=getHeight();
                 if(gameView.isPaused()) {
-                    if(ty>h*0.43f && ty<h*0.52f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.setPaused(false);
-                    else if(ty>h*0.52f && ty<h*0.60f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.cycleCar(tx<w*0.5f?-1:1);
-                    else if(ty>h*0.61f && ty<h*0.69f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.cycleJob();
-                    else if(ty>h*0.70f && ty<h*0.78f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.buyProperty();
-                    else if(ty>h*0.79f && ty<h*0.87f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.refuelAndService();
-                    else if(ty>h*0.88f && ty<h*0.96f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.upgradeAndRepair();
+                    if(settingsOpen){
+                        if(ty>h*0.43f && ty<h*0.54f){highGraphics=!highGraphics;gameView.setGraphicsQuality(highGraphics);}
+                        else if(ty>h*0.56f && ty<h*0.67f){fps120=!fps120;setRefreshRate(fps120?120f:60f);}
+                        else if(ty>h*0.70f && ty<h*0.79f)settingsOpen=false;
+                    } else if(ty>h*0.43f && ty<h*0.50f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.setPaused(false);
+                    else if(ty>h*0.50f && ty<h*0.57f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.cycleCar(tx<w*0.5f?-1:1);
+                    else if(ty>h*0.57f && ty<h*0.64f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.cycleJob();
+                    else if(ty>h*0.64f && ty<h*0.71f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.buyProperty();
+                    else if(ty>h*0.71f && ty<h*0.78f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.refuelAndService();
+                    else if(ty>h*0.78f && ty<h*0.85f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.upgradeAndRepair();
+                    else if(ty>h*0.86f && ty<h*0.93f && Math.abs(tx-w*0.5f)<w*0.30f) settingsOpen=true;
                     invalidate(); return true;
                 }
                 float unit=Math.min(w,h);
@@ -233,13 +256,14 @@ class AstraGameView extends GLSurfaceView {
     public AstraGameView(Context context) {
         super(context);
         setEGLContextClientVersion(2);
-        setEGLConfigChooser(5, 6, 5, 0, 16, 0);
+        setEGLConfigChooser(8, 8, 8, 0, 16, 0);
         setPreserveEGLContextOnPause(true);
         renderer=new AstraRenderer(context);
         setRenderer(renderer);
         setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
     }
     public void setDriveControls(float steering,float gas,float brake,float reverse,float nitro) { renderer.setDriveControls(steering,gas,brake,reverse,nitro); }
+    public void setGraphicsQuality(boolean high){renderer.setGraphicsQuality(high);}
     public float getFuel(){return renderer.getFuel();}
     public float getCondition(){return renderer.getCondition();}
     public String getDistrict(){return renderer.getDistrict();}
@@ -293,7 +317,7 @@ class AstraGameView extends GLSurfaceView {
 /** Low-poly open-world renderer for ASTRA RP. */
 class AstraRenderer implements GLSurfaceView.Renderer {
     private static final String VERTEX="attribute vec4 aPosition; attribute vec3 aNormal; uniform mat4 uMVP; uniform mat3 uNormal; uniform float uAmbient; varying float vFog; varying float vLight; void main(){ gl_Position=uMVP*aPosition; vec3 n=normalize(uNormal*aNormal); vec3 lightDir=normalize(vec3(-0.35,0.82,0.44)); float diffuse=max(dot(n,lightDir),0.0); vLight=uAmbient*(0.48+0.52*diffuse); vFog=clamp((gl_Position.z/gl_Position.w-0.18)*0.42,0.0,0.78); }";
-    private static final String FRAGMENT="precision mediump float; uniform vec4 uColor; varying float vFog; varying float vLight; void main(){ vec3 sky=vec3(0.57,0.75,0.89); vec3 lit=uColor.rgb*vLight; gl_FragColor=vec4(mix(lit,sky,vFog),uColor.a); }";
+    private static final String FRAGMENT="precision mediump float; uniform vec4 uColor; varying float vFog; varying float vLight; void main(){ vec3 sky=vec3(0.52,0.72,0.88); vec3 lit=uColor.rgb*vLight; lit=pow(max(lit,vec3(0.0)),vec3(0.92)); lit=mix(lit,lit*vec3(1.04,1.02,0.98),0.22); gl_FragColor=vec4(mix(lit,sky,vFog),uColor.a); }";
     private final float[] projection=new float[16],view=new float[16],model=new float[16],temp=new float[16],mvp=new float[16];
     private FloatBuffer cubeBuffer,normalBuffer;
     private final float[] normalMatrix=new float[9];
@@ -308,6 +332,8 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     private volatile boolean propertyOwned=false;
     private float wantedTimer=0f;
     private volatile boolean paused=false;
+    private volatile boolean highGraphics=true;
+    public void setGraphicsQuality(boolean high){highGraphics=high;}
     private volatile int money=0,completedMissions=0;
     private volatile float checkpointZ=75f;
     private float carX=0f,carZ=0f;
@@ -402,8 +428,8 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             float oldSpeed=speed;
             float effectiveThrottle=(fuel>0.1f && condition>0.1f)?throttle:0f;
             if(nitro>0.1f && effectiveThrottle>0.1f && fuel>0.2f) fuel=Math.max(0f,fuel-2.8f*dt);
-            fuel=Math.max(0f,fuel-(Math.abs(speed)/450f)*0.035f*dt);
-            float maxSpeed=450f;
+            fuel=Math.max(0f,fuel-(Math.abs(speed)/2010f)*0.035f*dt);
+            float maxSpeed=2010f;
             if(condition<45f)maxSpeed*=0.72f;
             if(brake>0.05f) {
                 if(speed>0f) speed=Math.max(0f,speed-27f*brake*dt);
@@ -413,12 +439,12 @@ class AstraRenderer implements GLSurfaceView.Renderer {
                 else speed=Math.max(-30f,speed-6.5f*reverse*dt);
             } else if(effectiveThrottle>0.05f) {
                 if(speed<0f) speed=Math.min(0f,speed+20f*dt);
-                else speed=Math.min(maxSpeed,speed+(12.5f+tuneLevel*1.8f+(nitro>0.1f?24f:0f))*effectiveThrottle*dt);
+                else speed=Math.min(maxSpeed,speed+(95f+tuneLevel*12f+(nitro>0.1f?180f:0f))*effectiveThrottle*dt);
             } else if(speed>0f) speed=Math.max(0f,speed-2.2f*dt);
             else speed=Math.min(0f,speed+2.2f*dt);
             float speedMs=((oldSpeed+speed)*0.5f)/3.6f;
             steeringApplied+=(steering-steeringApplied)*Math.min(1f,dt*9f);
-            float steerAngle=(float)Math.toRadians(25f)*steeringApplied*(1f-0.88f*Math.min(Math.abs(speed)/450f,1f));
+            float steerAngle=(float)Math.toRadians(25f)*steeringApplied*(1f-0.82f*Math.min(Math.abs(speed)/2010f,1f));
             // Corrected screen-to-world direction: RIGHT input must turn the SUV to screen-right.
             float yawRate=(float)(-speedMs/2.85f*Math.tan(steerAngle));
             carYaw+=(float)Math.toDegrees(yawRate*dt);
@@ -434,7 +460,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             }
             if(wantedStars>0){wantedTimer=Math.max(0f,wantedTimer-dt);if(wantedTimer<=0f){wantedStars--;wantedTimer=18f;}}
             if(speed>0f && carZ>=checkpointZ && Math.abs(carX)<2.05f) {
-                int reward=19000;
+                int reward=150000;
                 money+=reward+(propertyOwned?50:0); fuel=Math.min(100f,fuel+18f); completedMissions++; checkpointZ+=100f; saveGame();
             }
             if(now-lastSave>5000){saveGame();lastSave=now;}
@@ -449,7 +475,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,0,cubeBuffer);
         GLES20.glEnableVertexAttribArray(normalHandle);
         GLES20.glVertexAttribPointer(normalHandle,3,GLES20.GL_FLOAT,false,0,normalBuffer);
-        GLES20.glUniform1f(ambientHandle,night>0f?0.86f:1.18f);
+        GLES20.glUniform1f(ambientHandle,highGraphics?(night>0f?0.96f:1.28f):(night>0f?0.82f:1.08f));
         float heading=(float)Math.toRadians(carYaw);
         float orbit=(float)Math.toRadians(cameraYaw);
         float followYaw=heading+orbit;
