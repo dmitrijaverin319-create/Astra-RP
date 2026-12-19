@@ -316,8 +316,8 @@ class AstraGameView extends GLSurfaceView {
 
 /** Low-poly open-world renderer for ASTRA RP. */
 class AstraRenderer implements GLSurfaceView.Renderer {
-    private static final String VERTEX="attribute vec4 aPosition; attribute vec3 aNormal; uniform mat4 uMVP; uniform mat3 uNormal; uniform float uAmbient; varying float vFog; varying float vLight; void main(){ gl_Position=uMVP*aPosition; vec3 n=normalize(uNormal*aNormal); vec3 lightDir=normalize(vec3(-0.35,0.82,0.44)); float diffuse=max(dot(n,lightDir),0.0); vLight=uAmbient*(0.48+0.52*diffuse); vFog=clamp((gl_Position.z/gl_Position.w-0.18)*0.42,0.0,0.78); }";
-    private static final String FRAGMENT="precision mediump float; uniform vec4 uColor; varying float vFog; varying float vLight; void main(){ vec3 sky=vec3(0.52,0.72,0.88); vec3 lit=uColor.rgb*vLight; lit=pow(max(lit,vec3(0.0)),vec3(0.92)); lit=mix(lit,lit*vec3(1.04,1.02,0.98),0.22); gl_FragColor=vec4(mix(lit,sky,vFog),uColor.a); }";
+    private static final String VERTEX="attribute vec4 aPosition; attribute vec3 aNormal; uniform mat4 uMVP; uniform mat3 uNormal; uniform float uAmbient; varying float vFog; varying float vLight; varying vec3 vNormal; void main(){ gl_Position=uMVP*aPosition; vec3 n=normalize(uNormal*aNormal); vNormal=n; vec3 lightDir=normalize(vec3(-0.35,0.82,0.44)); float diffuse=max(dot(n,lightDir),0.0); vLight=uAmbient*(0.42+0.58*diffuse); vFog=clamp((gl_Position.z/gl_Position.w-0.12)*0.36,0.0,0.72); }";
+    private static final String FRAGMENT="precision mediump float; uniform vec4 uColor; varying float vFog; varying float vLight; varying vec3 vNormal; void main(){ vec3 sky=vec3(0.52,0.72,0.88); vec3 lit=uColor.rgb*vLight; float edge=pow(1.0-max(dot(normalize(vNormal),vec3(0.0,0.0,1.0)),0.0),2.0); lit+=uColor.rgb*edge*0.035; lit=pow(max(lit,vec3(0.0)),vec3(0.92)); lit=mix(lit,lit*vec3(1.06,1.03,0.99),0.25); gl_FragColor=vec4(mix(lit,sky,vFog),uColor.a); }";
     private final float[] projection=new float[16],view=new float[16],model=new float[16],temp=new float[16],mvp=new float[16];
     private FloatBuffer cubeBuffer,normalBuffer;
     private final float[] normalMatrix=new float[9];
@@ -490,6 +490,11 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         // Ground, road, pavements and lane markings.
         drawBox(0,-1.30f,carZ,90,0.12f,240,0.19f,0.43f,0.19f);
         drawBox(0,-1.14f,carZ,8.0f,0.07f,240,0.19f,0.20f,0.21f);
+        if(highGraphics){
+            drawBox(-4.05f,-1.055f,carZ,0.035f,0.012f,240,0.92f,0.78f,0.28f);
+            drawBox(4.05f,-1.055f,carZ,0.035f,0.012f,240,0.92f,0.78f,0.28f);
+            for(int d=-4;d<=4;d++) drawBox(d*1.65f,-1.052f,carZ+((d%2==0)?28f:-28f),0.025f,0.01f,240,0.29f,0.30f,0.31f);
+        }
         drawBox(-8.55f,-1.08f,carZ,0.48f,0.10f,240,0.58f,0.55f,0.48f);
         drawBox(8.55f,-1.08f,carZ,0.48f,0.10f,240,0.58f,0.55f,0.48f);
         int firstMark=(int)Math.floor((carZ-120f)/9f);
@@ -501,7 +506,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         float districtR=district==0?0.68f:(district==1?0.48f:(district==2?0.38f:0.28f));
         float districtG=district==0?0.48f:(district==1?0.56f:(district==2?0.42f:0.48f));
         float districtB=district==0?0.34f:(district==1?0.62f:(district==2?0.48f:0.62f));
-        for(int i=-5;i<=5;i++){
+        for(int i=-7;i<=7;i++){
             float z=(cityBlock+i)*18f;
             city(-14.5f,z,4.2f,4.0f,5.0f+(Math.abs(i)%3)*1.5f,districtR-(Math.abs(i)%2)*0.08f,districtG,districtB);
             city(14.5f,z+7,4.2f,4.0f,4.5f+(Math.abs(i)%2)*1.8f,districtR+0.04f,districtG+0.10f-(Math.abs(i)%3)*0.06f,districtB+0.08f);
@@ -550,6 +555,8 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             drawBox(-7.3f,0.82f,jz+7.0f,0.18f,0.18f,0.18f,0.92f,0.16f,0.12f);
         }
 
+        // Soft stylized contact shadow under the player's vehicle (low-cost fake shadow).
+        drawBox(carX,-0.985f,carZ,2.25f,0.018f,3.55f,0.075f,0.085f,0.09f);
         // Player SUV: world-space chassis with animated steering and wheels.
         float bodyR=new float[]{0.035f,0.10f,0.48f,0.22f,0.035f,0.62f}[selectedCar%6];
         float bodyG=new float[]{0.045f,0.12f,0.50f,0.24f,0.08f,0.18f}[selectedCar%6];
@@ -577,6 +584,12 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         carBox(0.55f,-0.01f,-3.18f,0.25f,0.12f,0.06f,reverseLamp,reverseLamp,reverseLamp*0.92f);
         carBox(0,-0.10f,-3.06f,1.84f,0.30f,0.09f,0.72f,0.05f,0.04f);
         carBox(0,1.43f,-0.28f,1.30f,0.08f,1.35f,0.025f,0.03f,0.035f);
+        if(highGraphics){
+            carBox(0,1.48f,-0.28f,1.18f,0.025f,1.18f,0.16f,0.18f,0.20f);
+            carBox(0,0.16f,0.0f,1.96f,0.035f,2.15f,0.08f,0.09f,0.10f);
+            carBox(-1.72f,0.16f,-0.25f,0.035f,0.07f,1.45f,0.70f,0.72f,0.75f);
+            carBox(1.72f,0.16f,-0.25f,0.035f,0.07f,1.45f,0.70f,0.72f,0.75f);
+        }
         for(int side=-1;side<=1;side+=2)for(int axle=-1;axle<=1;axle+=2){
             wheel(side*1.94f,-0.52f,axle*1.88f,axle==1);
         }
@@ -588,9 +601,15 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     private void city(float x,float z,float sx,float sz,float height,float r,float g,float b){
         drawBox(x,height,z,sx,height,sz,r,g,b);
         drawBox(x,height*2.02f,z,sx*1.04f,0.10f,sz*1.04f,r*0.78f,g*0.78f,b*0.78f);
+        if(highGraphics) drawBox(x,height*2.13f,z,sx*0.96f,0.035f,sz*0.96f,Math.min(1f,r+0.12f),Math.min(1f,g+0.12f),Math.min(1f,b+0.12f));
         for(int row=0;row<2;row++)
             for(int col=-1;col<=1;col+=2)
                 drawBox(x+col*sx*0.52f,0.65f+row*1.35f,z+sz+0.035f,sx*0.19f,0.28f,0.04f,0.12f,0.23f,0.29f);
+        if(highGraphics){
+            for(int row=0;row<3;row++) for(int col=-1;col<=1;col+=2)
+                drawBox(x+col*sx*0.52f,2.9f+row*1.25f,z+sz+0.04f,sx*0.17f,0.24f,0.035f,0.20f,0.39f,0.48f);
+            drawBox(x,0.06f,z+sz+0.07f,sx*0.82f,0.045f,0.06f,0.08f,0.09f,0.10f);
+        }
         drawBox(x,0.22f,z+sz+0.04f,sx*0.28f,0.22f,0.05f,0.24f,0.16f,0.11f);
         // Ground-floor shopfront, awning and illuminated sign panel.
         drawBox(x,0.18f,z+sz+0.10f,sx*0.72f,0.10f,0.08f,0.10f,0.13f,0.16f);
