@@ -107,14 +107,16 @@ public class MainActivity extends Activity {
                 p.setTextSize(unit*0.030f); p.setColor(Color.argb(245,225,235,245));
                 c.drawRoundRect(w*0.22f,h*0.43f,w*0.78f,h*0.52f,16,16,p);
                 p.setColor(Color.rgb(15,35,50)); c.drawText("ПРОДОЛЖИТЬ",w*0.5f,h*0.49f,p);
-                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.54f,w*0.78f,h*0.63f,16,16,p);
-                p.setColor(Color.rgb(15,35,50)); c.drawText("ГАРАЖ: "+gameView.getCarName()+"  ◀ ▶",w*0.5f,h*0.60f,p);
-                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.65f,w*0.78f,h*0.74f,16,16,p);
-                p.setColor(Color.rgb(15,35,50)); c.drawText("РАБОТА: "+gameView.getJobName()+" (СМЕНИТЬ)",w*0.5f,h*0.71f,p);
-                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.76f,w*0.78f,h*0.85f,16,16,p);
-                p.setColor(Color.rgb(15,35,50)); c.drawText("НЕДВИЖИМОСТЬ: "+(gameView.hasProperty()?"КУПЛЕНА":"КУПИТЬ 2500₽"),w*0.5f,h*0.82f,p);
-                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.87f,w*0.78f,h*0.96f,16,16,p);
-                p.setColor(Color.rgb(15,35,50)); c.drawText("АЗС / СЕРВИС / ТЮНИНГ",w*0.5f,h*0.93f,p);
+                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.52f,w*0.78f,h*0.60f,16,16,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawText("ГАРАЖ: "+gameView.getCarName()+"  ◀ ▶",w*0.5f,h*0.59f,p);
+                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.61f,w*0.78f,h*0.69f,16,16,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawText("РАБОТА: "+gameView.getJobName()+" (СМЕНИТЬ)",w*0.5f,h*0.665f,p);
+                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.70f,w*0.78f,h*0.78f,16,16,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawText("НЕДВИЖИМОСТЬ: "+(gameView.hasProperty()?"КУПЛЕНА":"КУПИТЬ 2500₽"),w*0.5f,h*0.755f,p);
+                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.79f,w*0.78f,h*0.87f,16,16,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawText("ЗАПРАВКА И РЕМОНТ — 100₽",w*0.5f,h*0.835f,p);
+                p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.88f,w*0.78f,h*0.96f,16,16,p);
+                p.setColor(Color.rgb(15,35,50)); c.drawText("УЛУЧШИТЬ ДВИГАТЕЛЬ — 500₽",w*0.5f,h*0.935f,p);
             }
         }
 
@@ -174,10 +176,11 @@ public class MainActivity extends Activity {
                 float tx=e.getX(idx), ty=e.getY(idx), w=getWidth(), h=getHeight();
                 if(gameView.isPaused()) {
                     if(ty>h*0.43f && ty<h*0.52f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.setPaused(false);
-                    else if(ty>h*0.54f && ty<h*0.63f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.cycleCar(tx<w*0.5f?-1:1);
-                    else if(ty>h*0.65f && ty<h*0.74f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.cycleJob();
-                    else if(ty>h*0.76f && ty<h*0.85f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.buyProperty();
-                    else if(ty>h*0.87f && ty<h*0.96f && Math.abs(tx-w*0.5f)<w*0.30f) { gameView.refuelAndService(); gameView.upgradeAndRepair(); }
+                    else if(ty>h*0.52f && ty<h*0.60f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.cycleCar(tx<w*0.5f?-1:1);
+                    else if(ty>h*0.61f && ty<h*0.69f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.cycleJob();
+                    else if(ty>h*0.70f && ty<h*0.78f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.buyProperty();
+                    else if(ty>h*0.79f && ty<h*0.87f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.refuelAndService();
+                    else if(ty>h*0.88f && ty<h*0.96f && Math.abs(tx-w*0.5f)<w*0.30f) gameView.upgradeAndRepair();
                     invalidate(); return true;
                 }
                 float unit=Math.min(w,h);
@@ -192,19 +195,21 @@ public class MainActivity extends Activity {
                 updatePointers(e); apply(); return true;
             }
             if(a==MotionEvent.ACTION_MOVE) { updatePointers(e); apply(); return true; }
-            if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_POINTER_UP||a==MotionEvent.ACTION_CANCEL) {
+            if(a==MotionEvent.ACTION_CANCEL) { steerPointer=gasPointer=brakePointer=reversePointer=nitroPointer=-1; updatePointers(e,-1); apply(); return true; }
+            if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_POINTER_UP) {
                 if(id==steerPointer) steerPointer=-1;
                 if(id==gasPointer) gasPointer=-1;
                 if(id==brakePointer) brakePointer=-1;
                 if(id==reversePointer) reversePointer=-1;
                 if(id==nitroPointer) nitroPointer=-1;
-                updatePointers(e); apply(); return true;
+                updatePointers(e,a==MotionEvent.ACTION_POINTER_UP?idx:-1); apply(); return true;
             }
             return true;
         }
-        private void updatePointers(MotionEvent e) {
+        private void updatePointers(MotionEvent e,int skipIndex) {
             steer=gas=brake=reverse=nitro=0f;
             for(int i=0;i<e.getPointerCount();i++) {
+                if(i==skipIndex) continue;
                 int id=e.getPointerId(i);
                 if(id==steerPointer) steer=steerDirection;
                 if(id==gasPointer) gas=1f;
@@ -339,13 +344,13 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     public float getCondition(){return condition;}
     public String getDistrict(){int d=Math.floorMod((int)Math.floor(carZ/360f),4);return new String[]{"ЦЕНТР","ПРИГОРОД","ПРОМЗОНА","НАБЕРЕЖНАЯ"}[d];}
     public String getEnvironment(){int phase=((int)(worldClock/75f))%4;return new String[]{"ДЕНЬ • ЯСНО","ВЕЧЕР • ОБЛАЧНО","НОЧЬ • ЯСНО","УТРО • ДОЖДЬ"}[phase];}
-    public void upgradeAndRepair(){if(!paused)return;if(money>=500 && tuneLevel<3){money-=500;tuneLevel++;}condition=100f;saveGame();}
+    public void upgradeAndRepair(){if(!paused || tuneLevel>=3 || money<500)return;money-=500;tuneLevel++;saveGame();}
     public int getWantedStars(){return wantedStars;}
     public String getJobName(){return new String[]{"СВОБОДЕН","ТАКСИСТ","ДАЛЬНОБОЙЩИК"}[jobType%3];}
     public void cycleJob(){if(!paused)return;jobType=(jobType+1)%3;save.edit().putInt("jobType",jobType).apply();}
     public boolean hasProperty(){return propertyOwned;}
     public void buyProperty(){if(paused && !propertyOwned && money>=2500){money-=2500;propertyOwned=true;saveGame();save.edit().putBoolean("propertyOwned",true).apply();}}
-    public void refuelAndService(){if(!paused)return;if(money>=100){money-=100;fuel=100f;condition=100f;saveGame();}}
+    public void refuelAndService(){if(!paused || money<100)return;money-=100;fuel=100f;condition=100f;saveGame();}
     public int getMissionNumber(){return completedMissions+1;}
     public int getMissionDistance(){return Math.max(0,Math.round(checkpointZ-carZ));}
     public String getCarName(){return new String[]{"ASTRA SUV","ASTRA SPORT","ASTRA CITY","ASTRA OFFROAD","ASTRA POLICE","ASTRA GT"}[Math.floorMod(selectedCar,6)];}
