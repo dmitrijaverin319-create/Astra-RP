@@ -406,6 +406,12 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         long now=System.currentTimeMillis();float dt=Math.min(0.05f,(now-lastFrame)/1000f);lastFrame=now;
         if(!paused) {
             worldClock+=dt;
+            // Four lightweight traffic vehicles move independently of the player.
+            for(int i=0;i<4;i++) {
+                trafficZ[i]+=trafficSpeed[i]*dt;
+                if(trafficZ[i]<carZ-105f) trafficZ[i]=carZ+105f+(i*13f);
+                if(trafficZ[i]>carZ+135f) trafficZ[i]=carZ-105f-(i*11f);
+            }
             float oldSpeed=speed;
             float effectiveThrottle=(fuel>0.1f && condition>0.1f)?throttle:0f;
             if(nitro>0.1f && effectiveThrottle>0.1f && fuel>0.2f) fuel=Math.max(0f,fuel-2.8f*dt);
@@ -509,8 +515,11 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         drawBox(0f,3.0f,checkpointZ,2.48f,0.13f,0.13f,0.08f,0.88f,0.78f);
         drawBox(0f,-0.98f,checkpointZ,2.35f,0.035f,0.10f,0.12f,0.95f,0.82f);
 
+        // Lightweight moving traffic: four vehicles, culled outside the nearby road area.
+        for(int i=0;i<4;i++) {
+            if(Math.abs(trafficZ[i]-carZ)<118f) trafficCar(trafficX[i],trafficZ[i],trafficColors[i],trafficSpeed[i]<0f);
+        }
         // Moving traffic and a simple patrol vehicle while wanted level is active.
-        // Moving road traffic is temporarily disabled; parked vehicles remain.
         // Parked vehicles and pedestrians make the streets feel inhabited.
         int parkingBlock=(int)Math.floor(carZ/60f);
         for(int i=-3;i<=3;i++) {
