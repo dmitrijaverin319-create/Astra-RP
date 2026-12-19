@@ -68,10 +68,10 @@ public class MainActivity extends Activity {
             float w=getWidth(), h=getHeight(), unit=Math.min(w,h);
             drawButton(c,w*0.10f,h*0.82f,unit*0.075f,"◀", steer<0);
             drawButton(c,w*0.25f,h*0.82f,unit*0.075f,"▶", steer>0);
-            drawButton(c,w*0.53f,h*0.82f,unit*0.065f,"N₂O", nitro>0);
-            drawButton(c,w*0.68f,h*0.82f,unit*0.070f,"R", reverse>0);
-            drawButton(c,w*0.81f,h*0.82f,unit*0.075f,"ГАЗ", gas>0);
-            drawButton(c,w*0.94f,h*0.82f,unit*0.075f,"ТОРМ", brake>0);
+            drawButton(c,w*0.94f,h*0.82f,unit*0.065f,"N₂O", nitro>0);
+            drawButton(c,w*0.82f,h*0.82f,unit*0.070f,"R", reverse>0);
+            drawButton(c,w*0.82f,h*0.65f,unit*0.075f,"ГАЗ", gas>0);
+            drawButton(c,w*0.94f,h*0.65f,unit*0.075f,"ТОРМ", brake>0);
 
             drawMiniMap(c,w-unit*0.17f,unit*0.155f,unit*0.125f,unit);
 
@@ -157,13 +157,13 @@ public class MainActivity extends Activity {
 
         private int controlAt(float x,float y) {
             float w=getWidth(),h=getHeight(),r=Math.min(w,h)*0.10f;
-            if(y<h*0.67f) return 0;
+            if(y<h*0.58f) return 0;
             if(Math.hypot(x-w*0.10f,y-h*0.82f)<r) return 1;
             if(Math.hypot(x-w*0.25f,y-h*0.82f)<r) return 2;
-            if(Math.hypot(x-w*0.53f,y-h*0.82f)<r) return 6;
-            if(Math.hypot(x-w*0.68f,y-h*0.82f)<r) return 5;
-            if(Math.hypot(x-w*0.81f,y-h*0.82f)<r) return 3;
-            if(Math.hypot(x-w*0.94f,y-h*0.82f)<r) return 4;
+            if(Math.hypot(x-w*0.94f,y-h*0.82f)<r) return 6;
+            if(Math.hypot(x-w*0.82f,y-h*0.82f)<r) return 5;
+            if(Math.hypot(x-w*0.82f,y-h*0.65f)<r) return 3;
+            if(Math.hypot(x-w*0.94f,y-h*0.65f)<r) return 4;
             return 0;
         }
         private void apply() {
@@ -409,8 +409,8 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             float oldSpeed=speed;
             float effectiveThrottle=(fuel>0.1f && condition>0.1f)?throttle:0f;
             if(nitro>0.1f && effectiveThrottle>0.1f && fuel>0.2f) fuel=Math.max(0f,fuel-2.8f*dt);
-            fuel=Math.max(0f,fuel-(Math.abs(speed)/200f)*0.035f*dt);
-            float maxSpeed=200f+tuneLevel*12f;
+            fuel=Math.max(0f,fuel-(Math.abs(speed)/450f)*0.035f*dt);
+            float maxSpeed=450f;
             if(condition<45f)maxSpeed*=0.72f;
             if(brake>0.05f) {
                 if(speed>0f) speed=Math.max(0f,speed-27f*brake*dt);
@@ -425,7 +425,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             else speed=Math.min(0f,speed+2.2f*dt);
             float speedMs=((oldSpeed+speed)*0.5f)/3.6f;
             steeringApplied+=(steering-steeringApplied)*Math.min(1f,dt*9f);
-            float steerAngle=(float)Math.toRadians(25f)*steeringApplied*(1f-0.88f*Math.min(Math.abs(speed)/200f,1f));
+            float steerAngle=(float)Math.toRadians(25f)*steeringApplied*(1f-0.88f*Math.min(Math.abs(speed)/450f,1f));
             // Corrected screen-to-world direction: RIGHT input must turn the SUV to screen-right.
             float yawRate=(float)(-speedMs/2.85f*Math.tan(steerAngle));
             carYaw+=(float)Math.toDegrees(yawRate*dt);
@@ -441,7 +441,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             }
             if(wantedStars>0){wantedTimer=Math.max(0f,wantedTimer-dt);if(wantedTimer<=0f){wantedStars--;wantedTimer=18f;}}
             if(speed>0f && carZ>=checkpointZ && Math.abs(carX)<2.05f) {
-                int reward=jobType==1?400:(jobType==2?650:250);
+                int reward=19000;
                 money+=reward+(propertyOwned?50:0); fuel=Math.min(100f,fuel+18f); completedMissions++; checkpointZ+=100f; saveGame();
             }
             if(now-lastSave>5000){saveGame();lastSave=now;}
