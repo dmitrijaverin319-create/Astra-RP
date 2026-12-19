@@ -268,11 +268,11 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     private volatile int jobType=0,wantedStars=0;
     private volatile boolean propertyOwned=false;
     private float wantedTimer=0f;
-    private final float[] trafficZ=new float[4];
-    private final float[] trafficX={2.55f,-2.55f,2.55f,-2.55f};
-    private final float[] trafficSpeed={8.5f,-7.0f,11.0f,-9.0f};
-    private final float[] trafficCooldown=new float[4];
-    private final float[][] trafficColors={{0.72f,0.12f,0.08f},{0.12f,0.34f,0.72f},{0.78f,0.68f,0.12f},{0.18f,0.52f,0.30f}};
+    private final float[] trafficZ=new float[8];
+    private final float[] trafficX={2.55f,-2.55f,2.55f,-2.55f,4.8f,-4.8f,2.55f,-2.55f};
+    private final float[] trafficSpeed={8.5f,-7.0f,11.0f,-9.0f,6.0f,-8.0f,9.5f,-6.5f};
+    private final float[] trafficCooldown=new float[8];
+    private final float[][] trafficColors={{0.72f,0.12f,0.08f},{0.12f,0.34f,0.72f},{0.78f,0.68f,0.12f},{0.18f,0.52f,0.30f},{0.65f,0.66f,0.69f},{0.12f,0.12f,0.14f},{0.72f,0.35f,0.08f},{0.32f,0.22f,0.52f}};
     private volatile boolean paused=false;
     private volatile int money=0,completedMissions=0;
     private volatile float checkpointZ=75f;
@@ -297,7 +297,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         selectedCar=save.getInt("selectedCar",0);
         jobType=save.getInt("jobType",0); wantedStars=save.getInt("wantedStars",0);
         propertyOwned=save.getBoolean("propertyOwned",false);
-        float[] offsets={35f,-25f,78f,-68f};
+        float[] offsets={35f,-25f,78f,-68f,48f,-88f,105f,-112f};
         for(int i=0;i<trafficZ.length;i++)trafficZ[i]=carZ+offsets[i];
     }
     public int getMoney(){return money;}
@@ -456,9 +456,26 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         // Moving traffic and a simple patrol vehicle while wanted level is active.
         for(int i=0;i<trafficZ.length;i++){if(Math.abs(trafficZ[i]-carZ)<105f)trafficCar(trafficX[i],trafficZ[i],trafficColors[i],trafficSpeed[i]<0f);}
         if(wantedStars>0){float pz=carZ-15f-(float)Math.sin(worldClock*1.8f)*2f;trafficCar(carX+2.7f,pz,new float[]{0.06f,0.12f,0.72f},true);drawBox(carX+2.7f,0.62f,pz,0.55f,0.08f,0.22f,((int)(worldClock*8)%2==0)?0.95f:0.10f,0.08f,0.08f);}
-        // Parked low-poly cars along the side streets.
+        // Parked vehicles and pedestrians make the streets feel inhabited.
         int parkingBlock=(int)Math.floor(carZ/60f);
-        for(int i=-2;i<=2;i++) parkedCar(-11.5f,(parkingBlock+i)*60f+22f,0.85f,0.18f,0.20f,0.22f);
+        for(int i=-3;i<=3;i++) {
+            float pz=(parkingBlock+i)*60f+22f;
+            if(Math.abs(pz-carZ)<112f){parkedCar(-11.5f,pz,0.85f,0.18f,0.20f,0.22f);parkedCar(11.5f,pz+18f,0.85f,0.22f,0.24f,0.28f);}
+        }
+        int peopleBlock=(int)Math.floor(carZ/42f);
+        for(int i=-4;i<=4;i++) {
+            float pz=(peopleBlock+i)*42f+12f;
+            if(Math.abs(pz-carZ)<92f){pedestrian(-10.6f,pz,worldClock+i*1.7f,0.82f,0.62f,0.46f);pedestrian(10.6f,pz+15f,worldClock*0.8f+i,0.32f,0.52f,0.78f);}
+        }
+        // Small intersections and crosswalks every few city blocks.
+        int junction=(int)Math.floor(carZ/180f);
+        for(int j=junction-1;j<=junction+1;j++){
+            float jz=j*180f;
+            drawBox(0,-1.035f,jz,8.0f,0.025f,5.5f,0.24f,0.25f,0.26f);
+            for(int stripe=-5;stripe<=5;stripe++)drawBox(stripe*1.15f,-1.005f,jz+3.1f,0.38f,0.018f,1.0f,0.88f,0.88f,0.82f);
+            drawBox(-7.3f,0.22f,jz+7.0f,0.20f,0.55f,0.20f,0.18f,0.20f,0.21f);
+            drawBox(-7.3f,0.82f,jz+7.0f,0.18f,0.18f,0.18f,0.92f,0.16f,0.12f);
+        }
 
         // Player SUV: world-space chassis with animated steering and wheels.
         float bodyR=new float[]{0.035f,0.10f,0.48f,0.22f,0.035f,0.62f}[selectedCar%6];
@@ -515,6 +532,20 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             for(int col=-1;col<=1;col+=2)
                 drawBox(x+col*sx*0.52f,0.65f+row*1.35f,z+sz+0.035f,sx*0.19f,0.28f,0.04f,0.12f,0.23f,0.29f);
         drawBox(x,0.22f,z+sz+0.04f,sx*0.28f,0.22f,0.05f,0.24f,0.16f,0.11f);
+        // Ground-floor shopfront, awning and illuminated sign panel.
+        drawBox(x,0.18f,z+sz+0.10f,sx*0.72f,0.10f,0.08f,0.10f,0.13f,0.16f);
+        drawBox(x,0.92f,z+sz+0.10f,sx*0.70f,0.13f,0.08f,0.12f,0.48f,0.62f);
+        drawBox(x,1.30f,z+sz+0.10f,sx*0.54f,0.12f,0.08f,0.92f,0.68f,0.22f);
+        drawBox(x-sx*0.28f,0.72f,z+sz+0.13f,sx*0.18f,0.38f,0.06f,0.16f,0.27f,0.31f);
+        drawBox(x+sx*0.28f,0.72f,z+sz+0.13f,sx*0.18f,0.38f,0.06f,0.16f,0.27f,0.31f);
+    }
+    private void pedestrian(float x,float z,float phase,float r,float g,float b){
+        float step=(float)Math.sin(phase*2.1f)*0.16f;
+        drawBox(x,0.05f+step,z,0.16f,0.34f,0.14f,0.10f,0.12f,0.16f);
+        drawBox(x,0.67f,z,0.23f,0.31f,0.17f,r,g,b);
+        drawBox(x,1.10f,z,0.18f,0.18f,0.17f,0.72f,0.54f,0.40f);
+        drawBox(x-0.20f,0.63f,z,0.08f,0.28f,0.08f,r*0.85f,g*0.85f,b*0.85f);
+        drawBox(x+0.20f,0.63f,z,0.08f,0.28f,0.08f,r*0.85f,g*0.85f,b*0.85f);
     }
     private void palm(float x,float z){
         drawBox(x,0.55f,z,0.16f,1.8f,0.16f,0.39f,0.25f,0.12f);
