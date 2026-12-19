@@ -254,11 +254,12 @@ class AstraGameView extends GLSurfaceView {
 
 /** Low-poly open-world renderer for ASTRA RP. */
 class AstraRenderer implements GLSurfaceView.Renderer {
-    private static final String VERTEX="attribute vec4 aPosition; uniform mat4 uMVP; varying float vFog; void main(){ gl_Position=uMVP*aPosition; vFog=clamp((gl_Position.z/gl_Position.w-0.18)*0.42,0.0,0.78); }";
-    private static final String FRAGMENT="precision mediump float; uniform vec4 uColor; varying float vFog; void main(){ vec3 sky=vec3(0.57,0.75,0.89); gl_FragColor=vec4(mix(uColor.rgb,sky,vFog),uColor.a); }";
+    private static final String VERTEX="attribute vec4 aPosition; attribute vec3 aNormal; uniform mat4 uMVP; uniform mat3 uNormal; uniform float uAmbient; varying float vFog; varying float vLight; void main(){ gl_Position=uMVP*aPosition; vec3 n=normalize(uNormal*aNormal); vec3 lightDir=normalize(vec3(-0.35,0.82,0.44)); float diffuse=max(dot(n,lightDir),0.0); vLight=uAmbient*(0.48+0.52*diffuse); vFog=clamp((gl_Position.z/gl_Position.w-0.18)*0.42,0.0,0.78); }";
+    private static final String FRAGMENT="precision mediump float; uniform vec4 uColor; varying float vFog; varying float vLight; void main(){ vec3 sky=vec3(0.57,0.75,0.89); vec3 lit=uColor.rgb*vLight; gl_FragColor=vec4(mix(lit,sky,vFog),uColor.a); }";
     private final float[] projection=new float[16],view=new float[16],model=new float[16],temp=new float[16],mvp=new float[16];
-    private FloatBuffer cubeBuffer;
-    private int program,posHandle,mvpHandle,colorHandle;
+    private FloatBuffer cubeBuffer,normalBuffer;
+    private final float[] normalMatrix=new float[9];
+    private int program,posHandle,normalHandle,mvpHandle,colorHandle,normalMatrixHandle,ambientHandle;
     private volatile float cameraYaw=18f,cameraPitch=-12f,steering=0f,throttle=0f,brake=0f,reverse=0f,nitro=0f,speed=0f,carYaw=0f;
     private volatile float fuel=100f,condition=100f;
     private volatile int tuneLevel=0;
@@ -331,11 +332,30 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         GLES20.glDisable(GLES20.GL_CULL_FACE);
         ByteBuffer b=ByteBuffer.allocateDirect(cube.length*4).order(ByteOrder.nativeOrder());
         cubeBuffer=b.asFloatBuffer();cubeBuffer.put(cube).position(0);
+        float[] normals=createCubeNormals();
+        ByteBuffer nb=ByteBuffer.allocateDirect(normals.length*4).order(ByteOrder.nativeOrder());
+        normalBuffer=nb.asFloatBuffer();normalBuffer.put(normals).position(0);
         int vs=compile(GLES20.GL_VERTEX_SHADER,VERTEX),fs=compile(GLES20.GL_FRAGMENT_SHADER,FRAGMENT);
         program=GLES20.glCreateProgram();GLES20.glAttachShader(program,vs);GLES20.glAttachShader(program,fs);GLES20.glLinkProgram(program);
         posHandle=GLES20.glGetAttribLocation(program,"aPosition");
-        mvpHandle=GLES20.glGetUniformLocation(program,"uMVP");colorHandle=GLES20.glGetUniformLocation(program,"uColor");
+        normalHandle=GLES20.glGetAttribLocation(program,"aNormal");
+        mvpHandle=GLES20.glGetUniformLocation(program,"uMVP");
+        normalMatrixHandle=GLES20.glGetUniformLocation(program,"uNormal");
+        ambientHandle=GLES20.glGetUniformLocation(program,"uAmbient");
+        colorHandle=GLES20.glGetUniformLocation(program,"uColor");
         lastFrame=System.currentTimeMillis();
+    }
+    private float[] createCubeNormals(){
+        float[] normals=new float[cube.length];
+        for(int i=0;i<cube.length;i+=9){
+            float ax=cube[i+3]-cube[i], ay=cube[i+4]-cube[i+1], az=cube[i+5]-cube[i+2];
+            float bx=cube[i+6]-cube[i], by=cube[i+7]-cube[i+1], bz=cube[i+8]-cube[i+2];
+            float nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
+            float len=(float)Math.sqrt(nx*nx+ny*ny+nz*nz);
+            if(len>0.0001f){nx/=len;ny/=len;nz/=len;}
+            for(int v=0;v<3;v++){int q=i+v*3;normals[q]=nx;normals[q+1]=ny;normals[q+2]=nz;}
+        }
+        return normals;
     }
     private int compile(int type,String src){int s=GLES20.glCreateShader(type);GLES20.glShaderSource(s,src);GLES20.glCompileShader(s);return s;}
     @Override public void onSurfaceChanged(GL10 gl,int w,int h){
@@ -401,6 +421,9 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         GLES20.glUseProgram(program);
         GLES20.glEnableVertexAttribArray(posHandle);
         GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,0,cubeBuffer);
+        GLES20.glEnableVertexAttribArray(normalHandle);
+        GLES20.glVertexAttribPointer(normalHandle,3,GLES20.GL_FLOAT,false,0,normalBuffer);
+        GLES20.glUniform1f(ambientHandle,night>0f?0.62f:1.0f);
         float heading=(float)Math.toRadians(carYaw);
         float orbit=(float)Math.toRadians(cameraYaw);
         float followYaw=heading+orbit;
@@ -508,6 +531,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             wheel(side*1.94f,-0.52f,axle*1.88f,axle==1);
         }
         carBox(0,-0.72f,3.12f,1.92f,0.12f,0.16f,0.10f,0.11f,0.12f);
+        GLES20.glDisableVertexAttribArray(normalHandle);
         GLES20.glDisableVertexAttribArray(posHandle);
     }
 
@@ -593,6 +617,10 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     private void drawModel(){
         Matrix.multiplyMM(temp,0,view,0,model,0);Matrix.multiplyMM(mvp,0,projection,0,temp,0);
         GLES20.glUniformMatrix4fv(mvpHandle,1,false,mvp,0);
+        normalMatrix[0]=model[0];normalMatrix[1]=model[1];normalMatrix[2]=model[2];
+        normalMatrix[3]=model[4];normalMatrix[4]=model[5];normalMatrix[5]=model[6];
+        normalMatrix[6]=model[8];normalMatrix[7]=model[9];normalMatrix[8]=model[10];
+        GLES20.glUniformMatrix3fv(normalMatrixHandle,1,false,normalMatrix,0);
     }
     private void drawBox(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
         Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,y,z);Matrix.scaleM(model,0,sx,sy,sz);
