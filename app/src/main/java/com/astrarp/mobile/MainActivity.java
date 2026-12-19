@@ -16,6 +16,7 @@ import android.os.Bundle;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Color;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
@@ -72,8 +73,10 @@ public class MainActivity extends Activity {
             drawButton(c,w*0.81f,h*0.82f,unit*0.075f,"ГАЗ", gas>0);
             drawButton(c,w*0.94f,h*0.82f,unit*0.075f,"ТОРМ", brake>0);
 
+            drawMiniMap(c,w-unit*0.17f,unit*0.155f,unit*0.125f,unit);
+
             // Compact digital speedometer.
-            float boxW=unit*0.30f, boxH=unit*0.105f, left=w-boxW-unit*0.035f, top=unit*0.035f;
+            float boxW=unit*0.30f, boxH=unit*0.105f, left=w-boxW-unit*0.035f, top=unit*0.315f;
             p.setColor(Color.argb(185,8,13,18)); c.drawRoundRect(left,top,left+boxW,top+boxH,18,18,p);
             p.setColor(Color.WHITE); p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
             p.setTextAlign(Paint.Align.RIGHT); p.setTextSize(unit*0.060f);
@@ -111,6 +114,31 @@ public class MainActivity extends Activity {
                 p.setColor(Color.argb(245,225,235,245)); c.drawRoundRect(w*0.22f,h*0.87f,w*0.78f,h*0.96f,16,16,p);
                 p.setColor(Color.rgb(15,35,50)); c.drawText("АЗС / СЕРВИС / ТЮНИНГ",w*0.5f,h*0.93f,p);
             }
+        }
+
+        private void drawMiniMap(Canvas c,float cx,float cy,float radius,float unit) {
+            p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(225,7,13,18));
+            c.drawCircle(cx,cy,radius+unit*0.009f,p);
+            c.save(); Path clip=new Path(); clip.addCircle(cx,cy,radius,Path.Direction.CW); c.clipPath(clip);
+            p.setColor(Color.rgb(48,66,61)); c.drawRect(cx-radius,cy-radius,cx+radius,cy+radius,p);
+            p.setColor(Color.rgb(83,91,83));
+            for(int i=-2;i<=2;i++){float bx=cx+i*radius*0.62f; c.drawRect(bx-radius*0.16f,cy-radius,bx+radius*0.16f,cy+radius,p);}
+            p.setColor(Color.rgb(49,54,59)); c.drawRect(cx-radius*0.22f,cy-radius,cx+radius*0.22f,cy+radius,p);
+            p.setColor(Color.rgb(205,190,135)); p.setStrokeWidth(unit*0.004f); p.setStyle(Paint.Style.STROKE);
+            c.drawLine(cx,cy-radius,cx,cy+radius,p); p.setStyle(Paint.Style.FILL);
+            float phase=(gameView.getMapZ()%180f)/180f; float roadY=cy+(phase-0.5f)*radius*1.35f;
+            p.setColor(Color.rgb(56,62,66)); c.drawRect(cx-radius,roadY-radius*0.10f,cx+radius,roadY+radius*0.10f,p);
+            p.setColor(Color.rgb(225,215,175)); c.drawRect(cx-radius,roadY-unit*0.006f,cx+radius,roadY+unit*0.006f,p);
+            float markerY=cy-Math.min(radius*0.78f,gameView.getMissionDistance()*radius/150f);
+            p.setColor(Color.rgb(45,220,180)); c.drawCircle(cx,markerY,unit*0.010f,p);
+            p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD)); p.setTextSize(unit*0.020f); c.drawText("ЦЕЛЬ",cx,Math.max(cy-radius+unit*0.025f,markerY-unit*0.018f),p);
+            c.restore();
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(unit*0.004f); p.setColor(Color.argb(235,220,235,240)); c.drawCircle(cx,cy,radius,p); p.setStyle(Paint.Style.FILL);
+            float a=(float)Math.toRadians(gameView.getCarYaw()-90f);
+            Path arrow=new Path(); arrow.moveTo(cx+(float)Math.cos(a)*radius*0.27f,cy+(float)Math.sin(a)*radius*0.27f);
+            arrow.lineTo(cx+(float)Math.cos(a+2.55f)*radius*0.22f,cy+(float)Math.sin(a+2.55f)*radius*0.22f);
+            arrow.lineTo(cx+(float)Math.cos(a-2.55f)*radius*0.22f,cy+(float)Math.sin(a-2.55f)*radius*0.22f); arrow.close();
+            p.setColor(Color.rgb(255,255,255)); c.drawPath(arrow,p);
         }
 
         private void drawButton(Canvas c,float x,float y,float r,String label,boolean active) {
@@ -216,6 +244,8 @@ class AstraGameView extends GLSurfaceView {
     public void buyProperty(){renderer.buyProperty();}
     public void refuelAndService(){renderer.refuelAndService();}
     public float getSpeed() { return renderer.getSpeed(); }
+    public float getMapZ(){return renderer.getMapZ();}
+    public float getCarYaw(){return renderer.getCarYaw();}
     public int getMoney() { return renderer.getMoney(); }
     public int getMissionNumber() { return renderer.getMissionNumber(); }
     public int getMissionDistance() { return renderer.getMissionDistance(); }
@@ -325,6 +355,8 @@ class AstraRenderer implements GLSurfaceView.Renderer {
     public void setDriveInput(float x,float y){setDriveControls(x,Math.max(0,y),Math.max(0,-y),0f,0f);}
     public void setDriveControls(float steer,float gas,float brakeInput,float reverseInput,float nitroInput){steering=steer;throttle=gas;brake=brakeInput;reverse=reverseInput;nitro=nitroInput;}
     public float getSpeed(){return speed;}
+    public float getMapZ(){return carZ;}
+    public float getCarYaw(){return carYaw;}
 
     @Override public void onSurfaceCreated(GL10 gl,EGLConfig config){
         GLES20.glClearColor(0.40f,0.70f,0.91f,1f);
@@ -384,13 +416,6 @@ class AstraRenderer implements GLSurfaceView.Renderer {
             } else if(speed>0f) speed=Math.max(0f,speed-2.2f*dt);
             else speed=Math.min(0f,speed+2.2f*dt);
             float speedMs=((oldSpeed+speed)*0.5f)/3.6f;
-            for(int i=0;i<trafficZ.length;i++){
-                trafficZ[i]+=trafficSpeed[i]*dt;
-                trafficCooldown[i]=Math.max(0f,trafficCooldown[i]-dt);
-                if(trafficZ[i]<carZ-110f)trafficZ[i]=carZ+95f+i*7f;
-                if(trafficZ[i]>carZ+110f)trafficZ[i]=carZ-95f-i*7f;
-                if(trafficCooldown[i]<=0f && Math.abs(trafficZ[i]-carZ)<5.4f && Math.abs(trafficX[i]-carX)<3.55f){speed*=0.35f;condition=Math.max(0f,condition-12f);wantedStars=Math.min(5,wantedStars+1);wantedTimer=22f;trafficCooldown[i]=1.25f;}
-            }
             steeringApplied+=(steering-steeringApplied)*Math.min(1f,dt*9f);
             float steerAngle=(float)Math.toRadians(25f)*steeringApplied*(1f-0.88f*Math.min(Math.abs(speed)/200f,1f));
             // Corrected screen-to-world direction: RIGHT input must turn the SUV to screen-right.
@@ -423,16 +448,16 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,0,cubeBuffer);
         GLES20.glEnableVertexAttribArray(normalHandle);
         GLES20.glVertexAttribPointer(normalHandle,3,GLES20.GL_FLOAT,false,0,normalBuffer);
-        GLES20.glUniform1f(ambientHandle,night>0f?0.62f:1.0f);
+        GLES20.glUniform1f(ambientHandle,night>0f?0.76f:1.12f);
         float heading=(float)Math.toRadians(carYaw);
         float orbit=(float)Math.toRadians(cameraYaw);
         float followYaw=heading+orbit;
-        float distance=11.5f;
+        float distance=8.8f;
         float cx=carX-(float)Math.sin(followYaw)*distance;
         float cz=carZ-(float)Math.cos(followYaw)*distance;
-        float cy=3.6f-(float)Math.sin(Math.toRadians(cameraPitch))*2.4f;
+        float cy=3.2f-(float)Math.sin(Math.toRadians(cameraPitch))*2.0f;
         float lookX=carX+(float)Math.sin(heading)*5.5f;
-        float lookZ=carZ+(float)Math.cos(heading)*5.5f;
+        float lookZ=carZ+(float)Math.cos(heading)*4.2f;
         Matrix.setLookAtM(view,0,cx,cy,cz,lookX,0.45f,lookZ,0,1,0);
 
         // Ground, road, pavements and lane markings.
@@ -477,8 +502,7 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         drawBox(0f,-0.98f,checkpointZ,2.35f,0.035f,0.10f,0.12f,0.95f,0.82f);
 
         // Moving traffic and a simple patrol vehicle while wanted level is active.
-        for(int i=0;i<trafficZ.length;i++){if(Math.abs(trafficZ[i]-carZ)<105f)trafficCar(trafficX[i],trafficZ[i],trafficColors[i],trafficSpeed[i]<0f);}
-        if(wantedStars>0){float pz=carZ-15f-(float)Math.sin(worldClock*1.8f)*2f;trafficCar(carX+2.7f,pz,new float[]{0.06f,0.12f,0.72f},true);drawBox(carX+2.7f,0.62f,pz,0.55f,0.08f,0.22f,((int)(worldClock*8)%2==0)?0.95f:0.10f,0.08f,0.08f);}
+        // Moving road traffic is temporarily disabled; parked vehicles remain.
         // Parked vehicles and pedestrians make the streets feel inhabited.
         int parkingBlock=(int)Math.floor(carZ/60f);
         for(int i=-3;i<=3;i++) {
