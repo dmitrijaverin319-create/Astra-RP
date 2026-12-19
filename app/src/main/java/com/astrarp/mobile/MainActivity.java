@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
             c.drawText("ASTRA RP  •  BRABUS",left+unit*0.018f,top+boxH*0.34f,p);
 
             p.setTextAlign(Paint.Align.LEFT); p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+            p.setColor(Color.argb(178,5,11,17)); c.drawRoundRect(unit*0.018f,unit*0.035f,unit*0.64f,unit*0.255f,unit*0.018f,unit*0.018f,p);
             p.setTextSize(unit*0.034f); p.setColor(Color.WHITE);
             c.drawText("₽ "+gameView.getMoney(),unit*0.035f,unit*0.075f,p);
             p.setTextSize(unit*0.023f); p.setColor(Color.argb(235,245,248,250));
@@ -95,7 +96,8 @@ public class MainActivity extends Activity {
             c.drawText("БЕНЗИН "+Math.round(gameView.getFuel())+"%   СОСТОЯНИЕ "+Math.round(gameView.getCondition())+"%",unit*0.035f,unit*0.177f,p);
             c.drawText(gameView.getDistrict()+"  •  "+gameView.getEnvironment(),unit*0.035f,unit*0.207f,p);
             c.drawText("РОЗЫСК: "+gameView.getWantedStars()+"   РАБОТА: "+gameView.getJobName(),unit*0.035f,unit*0.237f,p);
-            drawButton(c,unit*0.10f,unit*0.22f,unit*0.055f,"Ⅱ",false);
+            // Pause control sits above the lower driving controls, away from mission text.
+            drawButton(c,w*0.39f,h*0.72f,unit*0.048f,"Ⅱ",false);
 
             if(gameView.isPaused()) {
                 p.setColor(Color.argb(185,4,8,14)); c.drawRect(0,0,w,h,p);
@@ -178,7 +180,8 @@ public class MainActivity extends Activity {
                     else if(ty>h*0.87f && ty<h*0.96f && Math.abs(tx-w*0.5f)<w*0.30f) { gameView.refuelAndService(); gameView.upgradeAndRepair(); }
                     invalidate(); return true;
                 }
-                if(tx<w*0.19f && ty<h*0.29f) { gameView.setPaused(true); invalidate(); return true; }
+                float unit=Math.min(w,h);
+                if(Math.abs(tx-w*0.39f)<unit*0.075f && Math.abs(ty-h*0.72f)<unit*0.075f) { gameView.setPaused(true); invalidate(); return true; }
                 int control=controlAt(e.getX(idx),e.getY(idx));
                 if(control==0) return false;
                 if(control==1||control==2) { steerPointer=id; steerDirection=(control==1?-1f:1f); }
@@ -448,14 +451,14 @@ class AstraRenderer implements GLSurfaceView.Renderer {
         GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,0,cubeBuffer);
         GLES20.glEnableVertexAttribArray(normalHandle);
         GLES20.glVertexAttribPointer(normalHandle,3,GLES20.GL_FLOAT,false,0,normalBuffer);
-        GLES20.glUniform1f(ambientHandle,night>0f?0.76f:1.12f);
+        GLES20.glUniform1f(ambientHandle,night>0f?0.86f:1.18f);
         float heading=(float)Math.toRadians(carYaw);
         float orbit=(float)Math.toRadians(cameraYaw);
         float followYaw=heading+orbit;
-        float distance=8.8f;
+        float distance=8.0f;
         float cx=carX-(float)Math.sin(followYaw)*distance;
         float cz=carZ-(float)Math.cos(followYaw)*distance;
-        float cy=3.2f-(float)Math.sin(Math.toRadians(cameraPitch))*2.0f;
+        float cy=2.95f-(float)Math.sin(Math.toRadians(cameraPitch))*1.8f;
         float lookX=carX+(float)Math.sin(heading)*5.5f;
         float lookZ=carZ+(float)Math.cos(heading)*4.2f;
         Matrix.setLookAtM(view,0,cx,cy,cz,lookX,0.45f,lookZ,0,1,0);
